@@ -1,6 +1,9 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
 
 {% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/event_agenda.css' %}?v=3">
     <style>
         #content {
             padding: 0 !important;
@@ -31,22 +34,85 @@
             padding: 20px;
             min-height: calc(100vh - 60px);
         }
-        #modalOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; }
+        #modalOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 10000;
+            padding: 12px;
+        }
         #modalOverlay.active { display: flex; align-items: center; justify-content: center; }
-
-        #modalBox { background: white; border-radius: 12px; padding: 0; width: 90%; max-width: 500px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
-        #modalHeader { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px 12px 0 0; }
-        #modalHeader h2 { margin: 0; font-size: 22px; }
-        #modalBody { padding: 25px; }
-
-        .content-row { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid #eee; }
-        .content-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-        .content-row strong { display: block; font-size: 12px; color: #888; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.5px; }
-        .content-row span { display: block; font-size: 16px; color: #333; }
-
-        #modalFooter { padding: 15px 25px; border-top: 1px solid #eee; text-align: right; }
-        #btnClose { background: #667eea; color: white; border: none; padding: 10px 25px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
-        #btnClose:hover { background: #5568d3; }
+        #modalBox {
+            background: white;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 540px;
+            max-height: calc(100vh - 24px);
+            max-height: calc(100dvh - 24px);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        #modalHeader {
+            flex: 0 0 auto;
+            background: #246f73;
+            color: white;
+            padding: 12px 18px;
+        }
+        #modalHeader h2 { margin: 0; font-size: 18px; line-height: 1.3; color: inherit; overflow-wrap: anywhere; }
+        #modalBody {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 14px 18px;
+            overflow-wrap: anywhere;
+        }
+        .event-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+        .event-details .content-row:nth-child(-n+2) { grid-column: 1 / -1; }
+        .content-row { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #eee; }
+        .content-row:nth-last-child(-n+2) { margin-bottom: 0; }
+        .content-row strong { display: block; font-size: 11px; color: #666; text-transform: uppercase; margin-bottom: 2px; letter-spacing: 0.4px; }
+        .content-row span { display: block; font-size: 14px; line-height: 1.4; color: #333; }
+        #modalFooter {
+            flex: 0 0 auto;
+            padding: 10px 18px;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        #btnClose, #btnStudents {
+            background: #246f73;
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            min-height: 38px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        #btnClose:hover, #btnStudents:hover { background: #19575a; }
+        #studentsPanel { margin-top: 12px; font-size: 14px; line-height: 1.4; }
+        #studentsPanel h3 { margin: 0 0 6px; font-size: 15px; }
+        #studentsPanel table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        #studentsPanel th, #studentsPanel td { padding: 6px 4px; text-align: left; border-bottom: 1px solid #eee; overflow-wrap: anywhere; vertical-align: top; }
+        #studentsPanel th:first-child { width: 55%; }
+        #studentsPanel p { margin: 8px 0 4px; }
+        @media (max-width: 480px) {
+            #modalOverlay { padding: 8px; }
+            #modalBox { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+            #modalHeader, #modalBody, #modalFooter { padding-inline: 12px; }
+            #modalHeader h2 { font-size: 16px; }
+            .event-details { grid-template-columns: minmax(0, 1fr); }
+            .content-row:nth-last-child(2) { margin-bottom: 8px; }
+            #modalFooter button { flex: 1; min-height: 44px; }
+            #studentsPanel th, #studentsPanel td { padding-inline: 3px; }
+        }
     </style>
 {% endblock %}
 
@@ -55,32 +121,49 @@
 {% endblock %}
 
 {% block content %}
-    <div id="calendar"></div>
+    <section class="event-agenda" aria-labelledby="agenda-title">
+        <header class="agenda-header">
+            <h1 id="agenda-title"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Eventos e Agenda</h1>
+        </header>
+        <div class="agenda-toolbar" aria-label="Navegação da agenda">
+            <button type="button" id="agenda-prev" aria-label="Ano anterior">‹</button>
+            <strong id="agenda-year" aria-live="polite"></strong>
+            <button type="button" id="agenda-next" aria-label="Próximo ano">›</button>
+            <button type="button" id="agenda-toggle" aria-pressed="false">Grade detalhada</button>
+        </div>
+        <p id="agenda-view-status" class="agenda-message" role="status" hidden></p>
+        <div id="agenda-months" data-events-url="{% url 'event-list' %}"></div>
+        <div id="calendar" hidden></div>
+    </section>
 
     <div id="modalOverlay">
-        <div id="modalBox">
+        <div id="modalBox" role="dialog" aria-modal="true" aria-labelledby="eventTitle">
             <div id="modalHeader">
                 <h2 id="eventTitle"></h2>
             </div>
             <div id="modalBody">
-                <div class="content-row">
-                    <strong>Data</strong>
-                    <span id="eventDate"></span>
+                <div class="event-details">
+                    <div class="content-row">
+                        <strong>Data</strong>
+                        <span id="eventDate"></span>
+                    </div>
+                    <div class="content-row">
+                        <strong>Descrição</strong>
+                        <span id="eventDescription"></span>
+                    </div>
+                    <div class="content-row">
+                        <strong>Local</strong>
+                        <span id="eventLocal"></span>
+                    </div>
+                    <div class="content-row">
+                        <strong>Disciplina</strong>
+                        <span id="eventDiscipline"></span>
+                    </div>
                 </div>
-                <div class="content-row">
-                    <strong>Descrição</strong>
-                    <span id="eventDescription"></span>
-                </div>
-                <div class="content-row">
-                    <strong>Local</strong>
-                    <span id="eventLocal"></span>
-                </div>
-                <div class="content-row">
-                    <strong>Disciplina</strong>
-                    <span id="eventDiscipline"></span>
-                </div>
+                <section id="studentsPanel" hidden aria-live="polite"></section>
             </div>
             <div id="modalFooter">
+                <button id="btnStudents" type="button" hidden aria-controls="studentsPanel" aria-expanded="false">Alunos</button>
                 <button id="btnClose">Fechar</button>
             </div>
         </div>
@@ -88,12 +171,25 @@
 
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/pt-br.global.min.js"></script>
+    <script src="{% static 'js/event_agenda.js' %}?v=2"></script>
 
     <script>
         var modalOverlay = document.getElementById('modalOverlay');
         var btnClose = document.getElementById('btnClose');
+        var btnStudents = document.getElementById('btnStudents');
+        var studentsPanel = document.getElementById('studentsPanel');
+        var studentsUrl = null;
+        var studentsRequest = null;
 
         function ShowModal(evento) {
+            if (studentsRequest) studentsRequest.abort();
+            studentsRequest = null;
+            studentsUrl = evento.extendedProps.students_url || null;
+            btnStudents.hidden = !studentsUrl;
+            btnStudents.disabled = false;
+            btnStudents.setAttribute('aria-expanded', 'false');
+            studentsPanel.hidden = true;
+            studentsPanel.replaceChildren();
             document.getElementById('eventTitle').textContent = evento.title;
             document.getElementById('eventDate').textContent = evento.start.toLocaleDateString('pt-BR', {
                 weekday: 'long',
@@ -106,11 +202,95 @@
             document.getElementById('eventDiscipline').textContent = evento.extendedProps.discipline || 'Não informada';
 
             modalOverlay.classList.add('active');
+            document.getElementById('modalBody').scrollTop = 0;
+            btnClose.focus();
         }
 
         function CloseModal() {
+            if (studentsRequest) studentsRequest.abort();
+            studentsRequest = null;
             modalOverlay.classList.remove('active');
         }
+
+        const completionLabels = {
+            complete: 'Concluída',
+            pending: 'Pendente',
+            untracked: 'Sem acompanhamento',
+            unavailable: 'Consulta indisponível',
+        };
+
+        async function LoadStudents(page = 1) {
+            if (!studentsUrl) return;
+            if (studentsRequest) studentsRequest.abort();
+            studentsPanel.hidden = false;
+            btnStudents.setAttribute('aria-expanded', 'true');
+            studentsPanel.textContent = 'Carregando alunos.';
+            btnStudents.disabled = true;
+            const controller = new AbortController();
+            studentsRequest = controller;
+            try {
+                const url = new URL(studentsUrl, window.location.origin);
+                url.searchParams.set('page', page);
+                const response = await fetch(url, {signal: controller.signal, headers: {'Accept': 'application/json'}});
+                if (!response.ok || response.redirected) throw new Error('Consulta indisponível');
+                const data = await response.json();
+                if (controller.signal.aborted) return;
+                studentsPanel.replaceChildren();
+                const heading = document.createElement('h3');
+                const isMoodle = data.source === 'moodle';
+                heading.textContent = 'Alunos matriculados (' + (data.total ?? data.students.length) + ')';
+                studentsPanel.appendChild(heading);
+                if (!data.students.length) {
+                    studentsPanel.appendChild(document.createTextNode('Nenhum aluno matriculado nesta disciplina.'));
+                    return;
+                }
+                const table = document.createElement('table');
+                const header = table.createTHead().insertRow();
+                ['Aluno', 'Conclusão'].forEach(function(label) {
+                    const th = document.createElement('th');
+                    th.scope = 'col';
+                    th.textContent = label;
+                    header.appendChild(th);
+                });
+                const body = table.createTBody();
+                data.students.forEach(function(student) {
+                    const row = body.insertRow();
+                    row.insertCell().textContent = student.name;
+                    row.insertCell().textContent = isMoodle
+                        ? completionLabels[student.completion] || completionLabels.unavailable
+                        : 'Não disponível';
+                });
+                studentsPanel.appendChild(table);
+
+                const note = document.createElement('p');
+                if (isMoodle) {
+                    note.textContent = 'Moodle · Página ' + data.page + ' de ' + data.pages;
+                    studentsPanel.appendChild(note);
+                    for (const [label, targetPage] of [['Anterior', data.page - 1], ['Próxima', data.page + 1]]) {
+                        if (targetPage < 1 || targetPage > data.pages) continue;
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'btn btn-outline-secondary btn-sm mr-2';
+                        button.textContent = label;
+                        button.addEventListener('click', () => LoadStudents(targetPage));
+                        studentsPanel.appendChild(button);
+                    }
+                } else {
+                    note.textContent = 'Evento sem vínculo com uma atividade do Moodle.';
+                    studentsPanel.appendChild(note);
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) studentsPanel.textContent = 'Não foi possível consultar os alunos. Clique em Alunos para tentar novamente.';
+            } finally {
+                if (studentsRequest === controller) btnStudents.disabled = false;
+            }
+        }
+
+        btnStudents.addEventListener('click', () => LoadStudents());
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') CloseModal();
+        });
 
         btnClose.addEventListener('click', CloseModal);
 
@@ -123,33 +303,72 @@
         document.addEventListener('DOMContentLoaded', function() {
             var calendarEl = document.getElementById('calendar');
 
-            var calendar = new FullCalendar.Calendar(calendarEl, {
-                initialView: 'dayGridMonth',
-                locale: 'pt-br',
-                events: '/api/events/',
-                headerToolbar: {
-                    left: 'prev,next today',
-                    center: 'title',
-                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
-                },
-                buttonText: {
-                    today: 'Hoje',
-                    month: 'Mês',
-                    week: 'Semana',
-                    day: 'Dia'
-                },
-                height: 'auto',
-                navLinks: true,
-                dayMaxEvents: true,
-                expandRows: true,
+            var calendar;
+            var agenda = document.getElementById('agenda-months');
+            var toggle = document.getElementById('agenda-toggle');
+            var yearButtons = ['agenda-prev', 'agenda-year', 'agenda-next'].map(id => document.getElementById(id));
+            var viewStatus = document.getElementById('agenda-view-status');
+            var annual = initializeEventAgenda(agenda, ShowModal);
 
-                eventClick: function(info) {
-                    info.jsEvent.preventDefault();
-                    ShowModal(info.event);
+            function setGridVisible(showGrid) {
+                calendarEl.hidden = !showGrid;
+                agenda.hidden = showGrid;
+                yearButtons.forEach(element => { element.hidden = showGrid; });
+                toggle.setAttribute('aria-pressed', String(showGrid));
+                toggle.textContent = showGrid ? 'Agenda anual' : 'Grade detalhada';
+            }
+
+            toggle.addEventListener('click', function() {
+                viewStatus.hidden = true;
+                if (!calendarEl.hidden) {
+                    annual.setYear(calendar.getDate().getFullYear());
+                    setGridVisible(false);
+                    return;
                 }
-            });
+                if (!window.FullCalendar) {
+                    viewStatus.textContent = 'A grade detalhada não pôde ser carregada. A agenda anual continua disponível.';
+                    viewStatus.hidden = false;
+                    return;
+                }
 
-            calendar.render();
+                const year = annual.getYear();
+                const today = new Date();
+                const initialDate = year === today.getFullYear() ? today : new Date(year, 0, 1);
+                setGridVisible(true);
+                if (calendar) {
+                    if (calendar.getDate().getFullYear() !== year) calendar.gotoDate(initialDate);
+                    calendar.updateSize();
+                    return;
+                }
+                calendar = new FullCalendar.Calendar(calendarEl, {
+                    initialView: 'dayGridMonth',
+                    initialDate: initialDate,
+                    locale: 'pt-br',
+                    events: agenda.dataset.eventsUrl,
+                    headerToolbar: {
+                        left: 'prev,next today',
+                        center: 'title',
+                        right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                    },
+                    buttonText: {
+                        today: 'Hoje',
+                        month: 'Mês',
+                        week: 'Semana',
+                        day: 'Dia'
+                    },
+                    height: 'auto',
+                    navLinks: true,
+                    dayMaxEvents: true,
+                    expandRows: true,
+
+                    eventClick: function(info) {
+                        info.jsEvent.preventDefault();
+                        ShowModal(info.event);
+                    }
+                });
+
+                calendar.render();
+            });
         });
     </script>
 {% endblock %}
