@@ -1,6 +1,9 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
 
 {% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/event_agenda.css' %}?v=3">
     <style>
         #content {
             padding: 0 !important;
@@ -35,7 +38,7 @@
         #modalOverlay.active { display: flex; align-items: center; justify-content: center; }
 
         #modalBox { background: white; border-radius: 12px; padding: 0; width: 90%; max-width: 500px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
-        #modalHeader { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px 12px 0 0; }
+        #modalHeader { background: #246f73; color: white; padding: 20px; border-radius: 12px 12px 0 0; }
         #modalHeader h2 { margin: 0; font-size: 22px; }
         #modalBody { padding: 25px; }
 
@@ -45,9 +48,9 @@
         .content-row span { display: block; font-size: 16px; color: #333; }
 
         #modalFooter { padding: 15px 25px; border-top: 1px solid #eee; text-align: right; }
-        #btnClose { background: #667eea; color: white; border: none; padding: 10px 25px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
-        #btnClose:hover { background: #5568d3; }
-        #btnStudents { background: #667eea; color: white; border: 0; padding: 10px 20px; border-radius: 6px; margin-right: 10px; cursor: pointer; }
+        #btnClose { background: #246f73; color: white; border: none; padding: 10px 25px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
+        #btnClose:hover { background: #19575a; }
+        #btnStudents { background: #246f73; color: white; border: 0; padding: 10px 20px; border-radius: 6px; margin-right: 10px; cursor: pointer; }
         #studentsPanel { margin-top: 20px; max-height: 240px; overflow-y: auto; }
         #studentsPanel table { width: 100%; border-collapse: collapse; }
         #studentsPanel th, #studentsPanel td { padding: 8px; text-align: left; border-bottom: 1px solid #eee; }
@@ -59,7 +62,25 @@
 {% endblock %}
 
 {% block content %}
-    <div id="calendar"></div>
+    <section class="event-agenda" aria-labelledby="agenda-title">
+        <header class="agenda-header">
+            <h1 id="agenda-title"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Eventos e Agenda</h1>
+        </header>
+        <div class="agenda-toolbar" aria-label="Navegação da agenda">
+            <button type="button" id="agenda-prev" aria-label="Ano anterior">‹</button>
+            <strong id="agenda-year" aria-live="polite"></strong>
+            <button type="button" id="agenda-next" aria-label="Próximo ano">›</button>
+            <button type="button" id="agenda-toggle" aria-pressed="false">Grade detalhada</button>
+        </div>
+        <div id="agenda-months" data-events-url="{% url 'event-list' %}"></div>
+        <div id="calendar" hidden></div>
+        <footer class="agenda-footer">
+            <form method="post" action="{% url 'admin:logout' %}">
+                {% csrf_token %}
+                <button type="submit"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button>
+            </form>
+        </footer>
+    </section>
 
     <div id="modalOverlay">
         <div id="modalBox" role="dialog" aria-modal="true" aria-labelledby="eventTitle">
@@ -94,6 +115,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/pt-br.global.min.js"></script>
+    <script src="{% static 'js/event_agenda.js' %}"></script>
 
     <script>
         var modalOverlay = document.getElementById('modalOverlay');
@@ -191,33 +213,51 @@
         document.addEventListener('DOMContentLoaded', function() {
             var calendarEl = document.getElementById('calendar');
 
-            var calendar = new FullCalendar.Calendar(calendarEl, {
-                initialView: 'dayGridMonth',
-                locale: 'pt-br',
-                events: '/api/events/',
-                headerToolbar: {
-                    left: 'prev,next today',
-                    center: 'title',
-                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
-                },
-                buttonText: {
-                    today: 'Hoje',
-                    month: 'Mês',
-                    week: 'Semana',
-                    day: 'Dia'
-                },
-                height: 'auto',
-                navLinks: true,
-                dayMaxEvents: true,
-                expandRows: true,
-
-                eventClick: function(info) {
-                    info.jsEvent.preventDefault();
-                    ShowModal(info.event);
+            var calendar;
+            var agenda = document.getElementById('agenda-months');
+            var toggle = document.getElementById('agenda-toggle');
+            var yearButtons = ['agenda-prev', 'agenda-year', 'agenda-next'].map(id => document.getElementById(id));
+            initializeEventAgenda(agenda, ShowModal);
+            toggle.addEventListener('click', function() {
+                var showGrid = calendarEl.hidden;
+                calendarEl.hidden = !showGrid;
+                agenda.hidden = showGrid;
+                yearButtons.forEach(element => { element.hidden = showGrid; });
+                toggle.setAttribute('aria-pressed', String(showGrid));
+                toggle.textContent = showGrid ? 'Agenda anual' : 'Grade detalhada';
+                if (!showGrid || !window.FullCalendar) return;
+                if (calendar) {
+                    calendar.updateSize();
+                    return;
                 }
-            });
+                calendar = new FullCalendar.Calendar(calendarEl, {
+                    initialView: 'dayGridMonth',
+                    locale: 'pt-br',
+                    events: agenda.dataset.eventsUrl,
+                    headerToolbar: {
+                        left: 'prev,next today',
+                        center: 'title',
+                        right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                    },
+                    buttonText: {
+                        today: 'Hoje',
+                        month: 'Mês',
+                        week: 'Semana',
+                        day: 'Dia'
+                    },
+                    height: 'auto',
+                    navLinks: true,
+                    dayMaxEvents: true,
+                    expandRows: true,
 
-            calendar.render();
+                    eventClick: function(info) {
+                        info.jsEvent.preventDefault();
+                        ShowModal(info.event);
+                    }
+                });
+
+                calendar.render();
+            });
         });
     </script>
 {% endblock %}
