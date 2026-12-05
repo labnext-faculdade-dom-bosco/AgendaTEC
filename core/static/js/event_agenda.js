@@ -74,28 +74,53 @@ function initializeEventAgenda(container, showEvent) {
 
     const prev = document.getElementById('agenda-prev');
     const next = document.getElementById('agenda-next');
-    prev.disabled = next.disabled = true;
-    yearLabel.textContent = year;
-    container.append(node('p', 'agenda-message', 'Carregando eventos…'));
-    fetch(container.dataset.eventsUrl)
-        .then(response => {
-            if (!response.ok) throw new Error('Agenda indisponível');
-            return response.json();
-        })
-        .then(data => {
+    let controller;
+
+    async function load() {
+        controller?.abort();
+        const request = new AbortController();
+        controller = request;
+        yearLabel.textContent = year;
+        prev.disabled = year <= 1900;
+        next.disabled = year >= 9998;
+        container.replaceChildren(node('p', 'agenda-message', 'Carregando eventos.'));
+        container.setAttribute('aria-busy', 'true');
+
+        const url = new URL(container.dataset.eventsUrl, window.location.origin);
+        url.searchParams.set('start', new Date(year, 0, 1).toISOString());
+        url.searchParams.set('end', new Date(year + 1, 0, 1).toISOString());
+        try {
+            const response = await fetch(url, {signal: request.signal});
+            if (!response.ok || response.redirected) throw new Error('Agenda indisponível');
+            const data = await response.json();
+            if (request.signal.aborted) return;
             events = data.map(event => ({
                 ...event,
                 start: new Date(event.start),
                 extendedProps: { ...event.extendedProps, description: event.description },
             })).sort((a, b) => a.start - b.start);
-            prev.disabled = next.disabled = false;
             render();
-        })
-        .catch(() => {
+        } catch (error) {
+            if (request.signal.aborted) return;
             const message = node('p', 'agenda-message', 'Não foi possível carregar os eventos.');
             message.setAttribute('role', 'alert');
-            container.replaceChildren(message);
-        });
-    prev.addEventListener('click', () => { year--; render(); });
-    next.addEventListener('click', () => { year++; render(); });
+            const retry = node('button', 'btn btn-light', 'Tentar novamente');
+            retry.type = 'button';
+            retry.addEventListener('click', load);
+            container.replaceChildren(message, retry);
+        } finally {
+            if (controller === request) container.setAttribute('aria-busy', 'false');
+        }
+    }
+
+    function setYear(value) {
+        if (value < 1900 || value >= 9999 || value === year) return;
+        year = value;
+        load();
+    }
+
+    prev.addEventListener('click', () => setYear(year - 1));
+    next.addEventListener('click', () => setYear(year + 1));
+    load();
+    return {getYear: () => year, setYear};
 }

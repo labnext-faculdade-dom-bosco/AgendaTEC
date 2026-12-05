@@ -7,15 +7,13 @@
     color: #102f3a;
 }
 
-.agenda-header, .agenda-footer {
+.agenda-header {
     background: linear-gradient(90deg, #538e91, #217e83);
     padding: 1rem;
     color: #fff;
 }
 
 .agenda-header h1 { margin: 0; font-size: 1.3rem; color: inherit; }
-.agenda-footer { position: sticky; bottom: 0; text-align: right; z-index: 5; }
-.agenda-footer button { border: 1px solid currentColor; color: inherit; background: transparent; padding: .35rem .7rem; }
 
 .agenda-toolbar {
     display: flex;
@@ -68,7 +66,7 @@
 }
 
 @container (max-width: 680px) {
-    .event-agenda .agenda-header, .event-agenda .agenda-footer {
+    .event-agenda .agenda-header {
         padding: .75rem;
     }
 
@@ -247,37 +245,5 @@
     #calendar .fc-header-toolbar {
         grid-template-columns: 1fr;
         grid-template-areas: "title" "navigation" "views";
-    }
-}
-
-@media (max-width: 767px), (max-height: 600px) {
-    #modalOverlay #modalBox {
-        display: flex;
-        flex-direction: column;
-        max-height: calc(100vh - 2rem);
-        max-height: calc(100dvh - 2rem);
-        overflow: hidden;
-    }
-
-    #modalOverlay #modalHeader,
-    #modalOverlay #modalFooter {
-        flex-shrink: 0;
-        padding: .75rem 1rem;
-    }
-
-    #modalOverlay #modalBody {
-        min-height: 0;
-        overflow-y: auto;
-        padding: 1rem;
-        overflow-wrap: anywhere;
-    }
-
-    #modalOverlay #modalHeader h2 {
-        font-size: 1.15rem;
-        overflow-wrap: anywhere;
-    }
-
-    #modalOverlay #studentsPanel {
-        max-height: none;
     }
 }
