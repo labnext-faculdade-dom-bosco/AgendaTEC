@@ -84,6 +84,9 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",             # Gerencia estado da sessão de autenticação
 ]
 
+MOODLE_API_BASE_URL = config("MOODLE_API_BASE_URL", default="")
+MOODLE_TIMEOUT = config("MOODLE_TIMEOUT", default=12, cast=float)
+
 # Configuração de URLs e WSGI
 ROOT_URLCONF = "core.urls"
 WSGI_APPLICATION = "core.wsgi.application"

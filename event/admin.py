@@ -6,7 +6,7 @@ from django.urls import path
 from django.shortcuts import render, redirect
 from django.http import HttpResponseRedirect
 from event.models import Event, Discipline, Registration, CalendarModelView
-from event.forms import ExcelImportForm
+from event.forms import EventAdminForm, ExcelImportForm
 from django.utils import timezone
 from datetime import datetime
 import openpyxl
@@ -18,6 +18,14 @@ class DisciplineAdmin(admin.ModelAdmin):
     search_fields = ('name',)
     list_filter = ()
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if request.user.is_superuser:
+            return fields
+        if obj and obj.moodle_course_id:
+            return (*fields, 'moodle_course_id', 'teacher')
+        return (*fields, 'moodle_course_id')
+
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
@@ -26,6 +34,13 @@ class EventAdmin(admin.ModelAdmin):
     list_filter = ()
 
     change_list_template = "event/event_changelist.html"
+    form = EventAdminForm
+
+    def get_queryset(self, request):
+        events = super().get_queryset(request)
+        if request.user.is_superuser:
+            return events
+        return events.filter(discipline__teacher=request.user)
 
     # Substitui o widget padrão (data e hora separadas, com o ícone de atalhos
     # do Django Admin) por um único input nativo do navegador, que já informa

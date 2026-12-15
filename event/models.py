@@ -1,6 +1,7 @@
 from django.db import models
 from auth_user_custom.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.utils import timezone
 
 
@@ -13,6 +14,11 @@ class Discipline(models.Model):
         verbose_name="Código",
         help_text="Código GVDASA.",
     )
+    moodle_course_id = models.PositiveIntegerField(
+        blank=True, null=True, unique=True, validators=[MinValueValidator(1)],
+        verbose_name="ID da disciplina no Moodle",
+        help_text="Número id da URL /course/view.php?id=... no Moodle.",
+    )
     description = models.TextField(null=True, blank=True, verbose_name="Descrição")
     teacher = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, verbose_name="Professor(a)")
     students = models.ManyToManyField(
@@ -21,6 +27,14 @@ class Discipline(models.Model):
         related_name='disciplines',
         verbose_name='Disciplinas'
     )
+
+    def clean(self):
+        if self.pk and self.event_set.filter(moodle_activity_id__isnull=False).exclude(
+            discipline__moodle_course_id=self.moodle_course_id,
+        ).exists():
+            raise ValidationError({
+                "moodle_course_id": "Remova os vínculos dos eventos antes de alterar o curso do Moodle.",
+            })
 
     class Meta:
         verbose_name = "Disciplina"
@@ -37,6 +51,11 @@ class Event(models.Model):
     event_local = models.TextField(verbose_name="Local do evento")
     discipline = models.ForeignKey(Discipline, on_delete=models.PROTECT, verbose_name="Disciplina")
 
+    moodle_activity_id = models.PositiveIntegerField(
+        blank=True, null=True, validators=[MinValueValidator(1)],
+        verbose_name="Atividade do Moodle (opcional)",
+    )
+
     class Meta:
         verbose_name = "Evento"
         verbose_name_plural = "Eventos"
@@ -45,6 +64,8 @@ class Event(models.Model):
         return self.title
 
     def clean(self):
+        if self.moodle_activity_id and self.discipline_id and not self.discipline.moodle_course_id:
+            raise ValidationError({"moodle_activity_id": "Vincule a disciplina a um curso do Moodle."})
         if self.event_date and self.event_date.date() < timezone.localdate():
             raise ValidationError({"event_date": "A data não pode ser no passado."})
 
