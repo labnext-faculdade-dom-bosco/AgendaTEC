@@ -9,3 +9,4 @@ celery==5.2.3
 redis>=4.0
 openpyxl==3.1.5
 gunicorn
+pydantic>=2.0,<3.0
