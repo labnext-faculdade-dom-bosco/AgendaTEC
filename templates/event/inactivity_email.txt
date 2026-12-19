@@ -1,0 +1,9 @@
+Olá, {{ recipient.name }}!
+
+Identificamos que seu último acesso ao Moodle foi em {{ recipient.last_access|date:"d/m/Y H:i" }}, há mais de cinco dias consecutivos.
+
+Você está matriculado(a) na disciplina {{ discipline.name }}. Acesse o Moodle para acompanhar suas atividades e continuar seus estudos.
+
+Se precisar de ajuda, entre em contato com a coordenação.
+
+Equipe AgendaTEC

@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %} {% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-body">
+      <h2>Alertas de inatividade</h2>
+      <p>
+        Selecione uma disciplina para consultar os alunos com mais de 5 dias
+        consecutivos sem acesso ao Moodle.
+      </p>
+      <p>
+        A consulta considera o acesso à plataforma inteira. Nenhum e-mail é
+        enviado nesta etapa.
+      </p>
+      <form method="post">
+        {% csrf_token %} {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">
+          Consultar inatividade
+        </button>
+      </form>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <h2>Suas consultas recentes</h2>
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Disciplina</th>
+              <th>Consulta</th>
+              <th>Situação</th>
+              <th>Detalhes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for batch in batches %}
+            <tr>
+              <td>{{ batch.discipline }}</td>
+              <td>{{ batch.checked_at|date:"d/m/Y H:i" }} UTC</td>
+              <td>
+                {{ batch.get_status_display }}{% if batch.simulated %}
+                (simulação){% endif %}
+              </td>
+              <td>
+                <a href="{% url 'admin:event_inactivity_batch' batch.pk %}"
+                  >Ver consulta</a
+                >
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="4">Nenhuma consulta realizada.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

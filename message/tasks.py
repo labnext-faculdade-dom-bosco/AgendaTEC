@@ -5,6 +5,12 @@ _logger = logging.getLogger(__name__)
 
 
 @shared_task
+def send_inactivity_batch(batch_id):
+    from event.inactivity import deliver_batch
+    deliver_batch(batch_id)
+
+
+@shared_task
 def dispatch_notifications():
     from event.models import Event
     from django.utils import timezone

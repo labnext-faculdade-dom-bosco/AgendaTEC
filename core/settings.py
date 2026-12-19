@@ -138,6 +138,18 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "core" / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Integração Moodle e transporte de e-mail. Em desenvolvimento, não envia e-mails reais.
+MOODLE_API_BASE_URL = config('MOODLE_API_BASE_URL', default='')
+MOODLE_TIMEOUT = config('MOODLE_TIMEOUT', default=20, cast=int)
+EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='AgendaTEC <noreply@example.invalid>')
+
 # Arquivos de mídia (uploads)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -161,6 +173,7 @@ JAZZMIN_SETTINGS = {
         "academic.AcademicFaq": "fas fa-question-circle",
         "academic.JobOpportunity": "fas fa-briefcase",
         "event.CalendarModelView": "fas fa-calendar-alt",
+        "event.InactivityDashboard": "fas fa-bell",
         "event.Discipline": "fas fa-chalkboard-teacher",
         "event.Event": "fas fa-calendar-check",
         "event.Registration": "fas fa-user-graduate",
@@ -171,6 +184,7 @@ JAZZMIN_SETTINGS = {
 CELERY_BROKER_URL = 'redis://redis:6379/0'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
+INACTIVITY_TASK_EAGER = config('INACTIVITY_TASK_EAGER', default=DEBUG, cast=bool)
 CELERY_TIMEZONE = 'America/Sao_Paulo'
 
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'

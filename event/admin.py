@@ -1,15 +1,96 @@
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.urls import path
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.http import HttpResponseRedirect
 from event.models import Event, Discipline, Registration, CalendarModelView
 from event.forms import ExcelImportForm
+from event.models import InactivityBatch, InactivityDashboard
+from event.inactivity import can_send_inactivity, create_preview
+from event.moodle import MoodleError
+from django.db import transaction
+from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime
 import openpyxl
+
+
+class InactivityForm(forms.Form):
+    discipline = forms.ModelChoiceField(queryset=Discipline.objects.order_by('name'), label='Disciplina')
+
+
+@admin.register(InactivityDashboard)
+class InactivityDashboardAdmin(admin.ModelAdmin):
+    def has_module_permission(self, request):
+        return can_send_inactivity(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return can_send_inactivity(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_urls(self):
+        return [
+            path('', self.admin_site.admin_view(self.dashboard), name='event_inactivitydashboard_changelist'),
+            path('<int:batch_id>/', self.admin_site.admin_view(self.batch_detail), name='event_inactivity_batch'),
+        ]
+
+    def dashboard(self, request):
+        if not can_send_inactivity(request.user):
+            raise PermissionDenied
+        form = InactivityForm(request.POST or None)
+        if request.method == 'POST' and form.is_valid():
+            try:
+                batch, _ = create_preview(form.cleaned_data['discipline'], request.user)
+                return redirect('admin:event_inactivity_batch', batch.pk)
+            except MoodleError as error:
+                form.add_error(None, str(error))
+        return render(request, 'event/inactivity_dashboard.html', {
+            **self.admin_site.each_context(request), 'title': 'Alertas de inatividade',
+            'form': form, 'batches': InactivityBatch.objects.filter(requested_by=request.user).select_related('discipline').order_by('-checked_at')[:20],
+        })
+
+    def batch_detail(self, request, batch_id):
+        if not can_send_inactivity(request.user):
+            raise PermissionDenied
+        batch = get_object_or_404(InactivityBatch.objects.select_related('discipline'), pk=batch_id, requested_by=request.user)
+        if request.method == 'POST':
+            from message.tasks import send_inactivity_batch
+            with transaction.atomic():
+                batch = InactivityBatch.objects.select_for_update().get(pk=batch.pk)
+                if batch.status == 'preview' and batch.recipients.exists():
+                    batch.status = 'queued'
+                    batch.save(update_fields=['status'])
+                    transaction.on_commit(lambda: self.enqueue(request, batch.pk, send_inactivity_batch))
+            return redirect('admin:event_inactivity_batch', batch.pk)
+        from django.conf import settings
+        return render(request, 'event/inactivity_batch.html', {
+            **self.admin_site.each_context(request), 'title': 'Revisar alertas de inatividade',
+            'batch': batch, 'recipients': batch.recipients.order_by('name'),
+            'simulation': settings.EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend',
+        })
+
+    @staticmethod
+    def enqueue(request, batch_id, task):
+        from django.conf import settings
+        try:
+            if settings.INACTIVITY_TASK_EAGER:
+                task.apply(args=[batch_id], throw=True)
+            else:
+                task.delay(batch_id)
+        except Exception:
+            InactivityBatch.objects.filter(pk=batch_id, status='queued').update(status='failed', error='Não foi possível iniciar o envio. Confira o serviço de tarefas.')
+            messages.error(request, 'Não foi possível iniciar o envio. Consulte o resultado abaixo.')
 
 
 @admin.register(Discipline)

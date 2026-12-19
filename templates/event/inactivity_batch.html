@@ -1,0 +1,81 @@
+{% extends "admin/base_site.html" %} {% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-body">
+      <h2>{{ batch.discipline }}</h2>
+      <p>
+        Último acesso ao Moodle anterior a cinco dias completos. Consulta em {{ batch.checked_at|date:"d/m/Y H:i" }} UTC.
+      </p>
+      {% if simulation %}
+      <div class="alert alert-info">
+        Modo de simulação: os e-mails são registrados localmente, sem entrega
+        aos alunos.
+      </div>
+      {% endif %} {% if batch.error %}
+      <div class="alert alert-danger">{{ batch.error }}</div>
+      {% endif %}
+      <p>
+        Situação: <strong>{{ batch.get_status_display }}</strong>. Os resultados
+        de envio aparecem na tabela abaixo.
+      </p>
+      {% if batch.status == 'queued' or batch.status == 'sending' %}
+      <p>
+        O envio está em processamento. Atualize esta página para acompanhar.
+      </p>
+      {% endif %}
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Aluno</th>
+              <th>E-mail</th>
+              <th>Último acesso (UTC)</th>
+              <th>Envio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for recipient in recipients %}
+            <tr>
+              <td>{{ recipient.name }}</td>
+              <td>{{ recipient.email }}</td>
+              <td>{{ recipient.last_access|date:"d/m/Y H:i" }}</td>
+              <td>{{ recipient.get_status_display }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="4">
+                Nenhum aluno elegível para receber alertas nesta consulta.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if batch.status == 'preview' and recipients %}
+      <p>
+        Ao confirmar, será gerado um e-mail individual para cada aluno listado.
+        A inatividade será conferida novamente antes do envio.
+      </p>
+      <form method="post">
+        {% csrf_token %}<button type="submit" class="btn btn-primary">
+          {% if simulation %}Simular envio dos alertas{% else %}Enviar alertas
+          por e-mail{% endif %}
+        </button>
+      </form>
+      {% endif %} {% if batch.excluded %}
+      <h3 class="mt-4">Casos sem envio</h3>
+      <ul>
+        {% for item in batch.excluded %}
+        <li>{{ item.name }} — {{ item.reason }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <a
+        class="btn btn-secondary mt-3"
+        href="{% url 'admin:event_inactivitydashboard_changelist' %}"
+        >Voltar às consultas</a
+      >
+    </div>
+  </div>
+</div>
+{% endblock %}
