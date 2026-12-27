@@ -1,15 +1,16 @@
+{% load agendatec %}<div class="at-file">
 {% if widget.is_initial %}
-<div style="margin-bottom: 10px;">
-    <a href="{{ widget.value.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary">
-        <i class="fas fa-file-pdf"></i> Abrir arquivo atual
-    </a>
-    {% if not widget.required %}
-    <label style="margin-left: 12px; font-weight: normal;">
-        <input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}>
-        {{ widget.clear_checkbox_label }}
-    </label>
-    {% endif %}
-</div>
-{{ widget.input_text }}:
+    <div class="at-file-current">
+        <svg class="at-file-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+        <a class="at-file-name" href="{{ widget.value.url }}" target="_blank" rel="noopener" title="Abrir arquivo atual">{{ widget.value.name|basename }}</a>
+        {% if not widget.required %}
+        <label class="at-file-remove">
+            <input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}>
+            Remover arquivo
+        </label>
+        {% endif %}
+    </div>
+    <span class="at-file-hint">Substituir por outro arquivo</span>
 {% endif %}
-<input type="{{ widget.type }}" name="{{ widget.name }}"{% if widget.is_initial %} class="pdf-input-has-file"{% endif %}{% include "django/forms/widgets/attrs.html" %}>
+    <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>
+</div>

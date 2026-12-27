@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if cl.search_fields %}
+<form id="changelist-search" method="get">
+    <div class="at-field search">
+        <label for="searchbar">Buscar</label>
+        <input type="text" name="{{ search_var }}" value="{{ cl.query }}" id="searchbar"
+               placeholder="{{ cl.model_admin.search_placeholder|default:'' }}"{% if cl.search_help_text %} aria-describedby="searchbar_helptext"{% endif %}>
+    </div>
+    <input type="submit" class="btn btn-primary" value="Pesquisar">
+    {% for pair in cl.params.items %}
+        {% if pair.0 != search_var %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endif %}
+    {% endfor %}
+    {% if cl.search_help_text %}<div class="help" id="searchbar_helptext">{{ cl.search_help_text }}</div>{% endif %}
+</form>
+{% endif %}

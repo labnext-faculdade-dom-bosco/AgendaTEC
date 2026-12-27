@@ -1,0 +1,226 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block bodyclass %}{{ block.super }} activity-students{% endblock %}
+{% block content_title %}<h1>Alunos</h1>{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:calendar' %}">Calendário</a>
+&rsaquo; <a href="{% url 'admin:calendar' %}?atividade={{ activity.id }}">{{ activity.name }}</a>
+&rsaquo; Alunos
+</div>
+{% endblock %}
+{% block sample_badge %}<span class="at-sample-badge">Dados de exemplo</span>{% endblock %}
+
+{% block content %}
+<section class="at-card at-students-head">
+    <div class="at-students-title">
+        <h2 class="at-card-title">{{ activity.name }}</h2>
+        <span>· {{ activity.discipline }} · Prazo {{ activity.due_long }}</span>
+        <a href="{% url 'admin:calendar' %}" class="btn btn-outline">‹ Voltar ao calendário</a>
+    </div>
+    <div class="at-students-totals">
+        <strong class="ok">{{ activity.done }}</strong><span>concluíram</span>
+        <strong class="danger">{{ activity.pending }}</strong><span>não concluíram</span>
+    </div>
+</section>
+
+<section class="at-card at-students">
+    <div class="at-toolbar">
+        <div class="at-field" style="width:220px">
+            <label for="st-name">Buscar aluno</label>
+            <input type="text" id="st-name" placeholder="Nome do aluno" autocomplete="off">
+        </div>
+        <div class="at-field" style="width:240px">
+            <label for="st-email">Buscar e-mail</label>
+            <input type="text" id="st-email" placeholder="E-mail acadêmico" autocomplete="off">
+        </div>
+        <div class="at-field" style="width:240px">
+            <label for="st-access">Último acesso</label>
+            <select id="st-access">
+                <option value="" data-button-label="Todas">Todos</option>
+                <option value="0-5">Acessou nos últimos 5 dias</option>
+                <option value="6-">Inatividade maior que 5 dias</option>
+                <option value="6-15">6 a 15 dias</option>
+                <option value="16-30">16 a 30 dias</option>
+                <option value="31-">Mais de 30 dias</option>
+            </select>
+        </div>
+        <div class="at-field" style="width:200px">
+            <label for="st-status">Situação</label>
+            <select id="st-status">
+                <option value="">Todas</option>
+                <option value="1">Concluiu</option>
+                <option value="0">Não concluiu</option>
+            </select>
+        </div>
+        <button type="button" class="btn btn-primary" id="st-filter">Filtrar</button>
+        <button type="button" class="btn btn-outline" id="st-clear">Limpar</button>
+    </div>
+
+    <table class="at-table" id="st-table">
+        <thead>
+            <tr>
+                <th style="width:260px">Aluno</th>
+                <th style="width:275px">E-mail</th>
+                <th style="width:229px">Último acesso</th>
+                <th>Situação</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    <p class="at-empty" id="st-empty" hidden>Nenhum aluno encontrado.</p>
+
+    <div class="at-students-footer">
+        <span id="st-count"></span>
+        <button type="button" class="btn btn-outline" id="st-export" data-name="{{ activity.name|slugify }}">Exportar Alunos</button>
+        <nav class="at-pager" id="st-pager" aria-label="Paginação"></nav>
+    </div>
+</section>
+
+{{ students|json_script:"students-data" }}
+{% endblock %}
+
+{% block extrajs %}
+<script>
+(function () {
+    var PAGE_SIZE = 8;
+    var students = JSON.parse(document.getElementById("students-data").textContent);
+    var fields = {
+        name: document.getElementById("st-name"),
+        email: document.getElementById("st-email"),
+        access: document.getElementById("st-access"),
+        status: document.getElementById("st-status")
+    };
+    var tbody = document.querySelector("#st-table tbody");
+    var page = 1;
+    /* Filtros em vigor: só mudam ao tocar em "Filtrar". */
+    var applied = { name: "", email: "", access: "", status: "" };
+
+    function norm(text) {
+        return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    }
+
+    function filtered() {
+        var name = norm(applied.name.trim());
+        var email = norm(applied.email.trim());
+        var range = applied.access ? applied.access.split("-") : null;
+        var status = applied.status;
+        return students.filter(function (s) {
+            if (name && norm(s.name).indexOf(name) === -1) return false;
+            if (email && norm(s.email).indexOf(email) === -1) return false;
+            if (range) {
+                if (s.days < Number(range[0])) return false;
+                if (range[1] !== "" && s.days > Number(range[1])) return false;
+            }
+            if (status !== "" && s.done !== (status === "1")) return false;
+            return true;
+        });
+    }
+
+    function cell(row, text) {
+        var td = document.createElement("td");
+        if (text !== undefined) td.textContent = text;
+        row.appendChild(td);
+        return td;
+    }
+
+    function pagerButton(label, target, opts) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.className = "at-pager-btn" + (opts.active ? " active" : "");
+        if (opts.aria) btn.setAttribute("aria-label", opts.aria);
+        if (opts.active) btn.setAttribute("aria-current", "page");
+        btn.disabled = !!opts.disabled;
+        btn.addEventListener("click", function () { page = target; render(); });
+        return btn;
+    }
+
+    function render() {
+        var list = filtered();
+        var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+        page = Math.min(Math.max(1, page), pages);
+        var slice = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+        tbody.textContent = "";
+        slice.forEach(function (s) {
+            var tr = document.createElement("tr");
+            cell(tr, s.name);
+            cell(tr, s.email);
+            var access = cell(tr);
+            access.appendChild(document.createTextNode(s.last_access));
+            var ago = document.createElement("span");
+            ago.className = "at-ago" + (s.days > 5 ? " late" : "");
+            ago.textContent = s.ago;
+            access.appendChild(ago);
+            var status = cell(tr);
+            var pill = document.createElement("span");
+            pill.className = "at-pill " + (s.done ? "ok" : "red");
+            pill.textContent = s.done ? "Concluiu" : "Não concluiu";
+            status.appendChild(pill);
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById("st-empty").hidden = slice.length > 0;
+        document.getElementById("st-count").textContent =
+            "Mostrando " + slice.length + " de " + list.length + (list.length === 1 ? " aluno" : " alunos");
+
+        var pager = document.getElementById("st-pager");
+        pager.textContent = "";
+        pager.appendChild(pagerButton("‹", page - 1, { disabled: page === 1, aria: "Página anterior" }));
+        var first = Math.max(1, Math.min(page - 1, pages - 2));
+        for (var n = first; n <= Math.min(pages, first + 2); n++) {
+            pager.appendChild(pagerButton(String(n), n, { active: n === page }));
+        }
+        pager.appendChild(pagerButton("›", page + 1, { disabled: page === pages, aria: "Próxima página" }));
+    }
+
+    /* Os filtros só são aplicados ao tocar em "Filtrar" (ou Enter nos campos). */
+    function onFilter() {
+        applied = {
+            name: fields.name.value,
+            email: fields.email.value,
+            access: fields.access.value,
+            status: fields.status.value
+        };
+        page = 1;
+        render();
+    }
+    document.getElementById("st-filter").addEventListener("click", onFilter);
+    [fields.name, fields.email].forEach(function (input) {
+        input.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter") { ev.preventDefault(); onFilter(); }
+        });
+    });
+    document.getElementById("st-clear").addEventListener("click", function () {
+        fields.name.value = "";
+        fields.email.value = "";
+        [fields.access, fields.status].forEach(function (select) {
+            select.value = "";
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        onFilter();
+    });
+
+    document.getElementById("st-export").addEventListener("click", function () {
+        var rows = [["Aluno", "E-mail", "Último acesso", "Situação"]].concat(filtered().map(function (s) {
+            return [s.name, s.email, s.last_access, s.done ? "Concluiu" : "Não concluiu"];
+        }));
+        var csv = rows.map(function (r) {
+            return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(";");
+        }).join("\r\n");
+        var link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+        link.download = "alunos-" + document.getElementById("st-export").dataset.name + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        URL.revokeObjectURL(link.href);
+        link.remove();
+    });
+
+    render();
+})();
+</script>
+{% endblock %}

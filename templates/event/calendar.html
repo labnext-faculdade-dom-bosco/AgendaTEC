@@ -1,155 +1,199 @@
 {% extends "admin/base_site.html" %}
+{% load i18n agendatec %}
 
-{% block extrastyle %}
-    <style>
-        #content {
-            padding: 0 !important;
-            margin: 0 !important;
-        }
-        #content-main {
-            padding: 0 !important;
-            margin: 0 !important;
-        }
-        .colM, .colMS {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        * { box-sizing: border-box; }
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f5f5;
-            padding: 0 !important;
-            margin: 0 !important;
-        }
-        h1 { text-align: center; margin-bottom: 20px; color: #333; }
-        .fc-toolbar-title::first-letter, .fc-button::first-letter { text-transform: uppercase;}
-        .fc-event, .fc-event-main { cursor: pointer !important; }
-        #calendar {
-            max-width: 100%;
-            margin: 0;
-            background: white;
-            padding: 20px;
-            min-height: calc(100vh - 60px);
-        }
-        #modalOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; }
-        #modalOverlay.active { display: flex; align-items: center; justify-content: center; }
+{% block bodyclass %}{{ block.super }} calendar-page{% endblock %}
 
-        #modalBox { background: white; border-radius: 12px; padding: 0; width: 90%; max-width: 500px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
-        #modalHeader { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px 12px 0 0; }
-        #modalHeader h2 { margin: 0; font-size: 22px; }
-        #modalBody { padding: 25px; }
-
-        .content-row { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid #eee; }
-        .content-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-        .content-row strong { display: block; font-size: 12px; color: #888; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.5px; }
-        .content-row span { display: block; font-size: 16px; color: #333; }
-
-        #modalFooter { padding: 15px 25px; border-top: 1px solid #eee; text-align: right; }
-        #btnClose { background: #667eea; color: white; border: none; padding: 10px 25px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: 600; }
-        #btnClose:hover { background: #5568d3; }
-    </style>
-{% endblock %}
-
-{% block extrahead %}
+{% block extrahead %}{{ block.super }}
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet">
 {% endblock %}
 
+{% block content_title %}<h1>Calendário</h1>{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; Eventos
+&rsaquo; Calendário
+</div>
+{% endblock %}
+{% block sample_badge %}<span class="at-sample-badge">Dados de exemplo</span>{% endblock %}
+
 {% block content %}
+<div class="at-card at-calendar-card">
     <div id="calendar"></div>
 
-    <div id="modalOverlay">
-        <div id="modalBox">
-            <div id="modalHeader">
-                <h2 id="eventTitle"></h2>
-            </div>
-            <div id="modalBody">
-                <div class="content-row">
-                    <strong>Data</strong>
-                    <span id="eventDate"></span>
-                </div>
-                <div class="content-row">
-                    <strong>Descrição</strong>
-                    <span id="eventDescription"></span>
-                </div>
-                <div class="content-row">
-                    <strong>Local</strong>
-                    <span id="eventLocal"></span>
-                </div>
-                <div class="content-row">
-                    <strong>Disciplina</strong>
-                    <span id="eventDiscipline"></span>
-                </div>
-            </div>
-            <div id="modalFooter">
-                <button id="btnClose">Fechar</button>
-            </div>
+    <div class="at-calendar-filter" id="calendar-filter">
+        <div class="at-field">
+            <label for="cal-discipline">Disciplina</label>
+            <select id="cal-discipline">
+                <option value="">Todas as disciplinas</option>
+                {% for discipline in disciplines %}<option>{{ discipline }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="at-calendar-legend" aria-label="Legenda">
+            {% for key, type in activity_types.items %}<span class="at-pill {{ type.color }}">{{ type.label }}</span>{% endfor %}
         </div>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/pt-br.global.min.js"></script>
+<div class="at-modal-overlay" id="activity-modal" hidden>
+    <div class="at-modal" role="dialog" aria-modal="true" aria-labelledby="activity-title">
+        <div class="at-modal-header">
+            <h2 id="activity-title"></h2>
+            <button type="button" class="at-modal-close" id="activity-close-x" aria-label="Fechar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg>
+            </button>
+        </div>
+        <div class="at-modal-body">
+            <span class="at-pill" id="activity-type"></span>
+            <dl>
+                <dt>Disciplina</dt><dd id="activity-discipline"></dd>
+                <dt>Curso</dt><dd id="activity-course"></dd>
+                <dt>Prazo</dt><dd id="activity-due"></dd>
+                <dt>Situação</dt><dd><span class="at-pill" id="activity-status"></span></dd>
+            </dl>
+            {# Alunos não veem o andamento da turma nem a lista de alunos. #}
+            {% at_is_student as is_student %}
+            <div class="at-modal-progress"{% if is_student %} style="display:none"{% endif %}>
+                <span class="at-progress"><span id="activity-bar"></span></span>
+                <span id="activity-progress-text"></span>
+            </div>
+        </div>
+        <div class="at-modal-footer">
+            <button type="button" class="btn btn-outline" id="activity-close">Fechar</button>
+            <a class="btn btn-primary" id="activity-students" href="#"{% if is_student %} style="display:none"{% endif %}>Alunos</a>
+        </div>
+    </div>
+</div>
 
-    <script>
-        var modalOverlay = document.getElementById('modalOverlay');
-        var btnClose = document.getElementById('btnClose');
+{{ activities|json_script:"activities-data" }}
+{% endblock %}
 
-        function ShowModal(evento) {
-            document.getElementById('eventTitle').textContent = evento.title;
-            document.getElementById('eventDate').textContent = evento.start.toLocaleDateString('pt-BR', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-            });
-            document.getElementById('eventDescription').textContent = evento.extendedProps.description || 'Sem descrição';
-            document.getElementById('eventLocal').textContent = evento.extendedProps.event_local || 'Não informado';
-            document.getElementById('eventDiscipline').textContent = evento.extendedProps.discipline || 'Não informada';
+{% block extrajs %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/pt-br.global.min.js"></script>
+<script>
+(function () {
+    var activities = JSON.parse(document.getElementById("activities-data").textContent);
+    var studentsUrl = "{% url 'admin:activity_students' 0 %}";
+    var referenceDate = "{{ reference_date }}";
+    var byId = {};
+    activities.forEach(function (a) { byId[a.id] = a; });
 
-            modalOverlay.classList.add('active');
+    /* ---------- Detalhe da atividade ---------- */
+    var modal = document.getElementById("activity-modal");
+    var lastFocus = null;
+
+    function openModal(activity) {
+        document.getElementById("activity-title").textContent = activity.name;
+        var type = document.getElementById("activity-type");
+        type.className = "at-pill " + activity.type_color;
+        type.textContent = activity.type_label;
+        document.getElementById("activity-discipline").textContent = activity.discipline;
+        document.getElementById("activity-course").textContent = activity.course;
+        document.getElementById("activity-due").textContent = activity.due_long;
+        var status = document.getElementById("activity-status");
+        status.className = "at-pill " + activity.status_color;
+        status.textContent = activity.status_label;
+        document.getElementById("activity-bar").style.width = activity.percent + "%";
+        document.getElementById("activity-progress-text").textContent =
+            activity.done + " de " + activity.total + " alunos concluíram";
+        document.getElementById("activity-students").href = studentsUrl.replace("/0/", "/" + activity.id + "/");
+        lastFocus = document.activeElement;
+        modal.hidden = false;
+        document.getElementById("activity-close").focus();
+    }
+
+    function closeModal() {
+        modal.hidden = true;
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    document.getElementById("activity-close").addEventListener("click", closeModal);
+    document.getElementById("activity-close-x").addEventListener("click", closeModal);
+    modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !modal.hidden) closeModal(); });
+
+    /* ---------- Calendário ---------- */
+    var filter = document.getElementById("cal-discipline");
+
+    function events(info, success) {
+        var discipline = filter.value;
+        success(activities.filter(function (a) {
+            return !discipline || a.discipline === discipline;
+        }).map(function (a) {
+            return {
+                id: String(a.id),
+                title: a.name,
+                start: a.due,
+                classNames: ["at-event", a.type_color]
+            };
+        }));
+    }
+
+    var calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
+        initialView: "dayGridMonth",
+        initialDate: referenceDate,
+        now: referenceDate + "T12:00:00",
+        locale: "pt-br",
+        events: events,
+        headerToolbar: {
+            left: "prev,next today",
+            center: "title",
+            right: "dayGridMonth,timeGridWeek,timeGridDay"
+        },
+        buttonText: { prev: "‹", next: "›", today: "Hoje", month: "Mês", week: "Semana", day: "Dia" },
+        defaultTimedEventDuration: "00:00:01",
+        views: {
+            timeGridWeek: { dayHeaderFormat: { weekday: "short", day: "2-digit", month: "2-digit", omitCommas: true } },
+            timeGridDay: { dayHeaderFormat: { weekday: "long" } }
+        },
+        height: "auto",
+        fixedWeekCount: false,
+        navLinks: true,
+        dayMaxEvents: true,
+        allDayText: "dia todo",
+        slotMinTime: "08:00:00",
+        slotMaxTime: "20:00:00",
+        slotDuration: "01:00:00",
+        slotLabelFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
+        eventTimeFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
+        displayEventEnd: false,
+        eventDisplay: "block",
+        eventContent: function (arg) {
+            var dot = document.createElement("span");
+            dot.className = "at-event-dot";
+            var text = document.createElement("span");
+            text.className = "at-event-text";
+            var time = document.createElement("span");
+            time.className = "at-event-time";
+            time.textContent = arg.timeText;
+            var title = document.createElement("span");
+            title.className = "at-event-title";
+            title.textContent = " " + arg.event.title;
+            text.appendChild(time);
+            text.appendChild(title);
+            return { domNodes: [dot, text] };
+        },
+        eventClick: function (info) {
+            info.jsEvent.preventDefault();
+            var activity = byId[info.event.id];
+            if (activity) openModal(activity);
         }
+    });
+    calendar.render();
 
-        function CloseModal() {
-            modalOverlay.classList.remove('active');
-        }
+    /* O filtro de disciplina e a legenda ficam entre a barra do calendário e a grade. */
+    var toolbar = document.querySelector("#calendar .fc-header-toolbar");
+    toolbar.parentNode.insertBefore(document.getElementById("calendar-filter"), toolbar.nextSibling);
 
-        btnClose.addEventListener('click', CloseModal);
+    filter.addEventListener("change", function () { calendar.refetchEvents(); });
 
-        modalOverlay.addEventListener('click', function(e) {
-            if (e.target === modalOverlay) {
-                CloseModal();
-            }
-        });
-
-        document.addEventListener('DOMContentLoaded', function() {
-            var calendarEl = document.getElementById('calendar');
-
-            var calendar = new FullCalendar.Calendar(calendarEl, {
-                initialView: 'dayGridMonth',
-                locale: 'pt-br',
-                events: '/api/events/',
-                headerToolbar: {
-                    left: 'prev,next today',
-                    center: 'title',
-                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
-                },
-                buttonText: {
-                    today: 'Hoje',
-                    month: 'Mês',
-                    week: 'Semana',
-                    day: 'Dia'
-                },
-                height: 'auto',
-                navLinks: true,
-                dayMaxEvents: true,
-                expandRows: true,
-
-                eventClick: function(info) {
-                    info.jsEvent.preventDefault();
-                    ShowModal(info.event);
-                }
-            });
-
-            calendar.render();
-        });
-    </script>
+    /* Abre direto o detalhe quando a página vem com ?atividade=<id>. */
+    var wanted = byId[new URLSearchParams(window.location.search).get("atividade")];
+    if (wanted) {
+        calendar.gotoDate(wanted.due);
+        openModal(wanted);
+    }
+})();
+</script>
 {% endblock %}

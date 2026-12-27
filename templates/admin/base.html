@@ -1,0 +1,126 @@
+{% load i18n static agendatec %}<!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE|default:"pt-br" }}">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}AgendaTEC{% endblock %}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
+<link rel="icon" type="image/svg+xml" href="{% static 'img/agenda_tec_logo.svg' %}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="{% static 'css/agendatec.css' %}">
+<link rel="stylesheet" href="{% static 'css/agendatec_pages.css' %}">
+{% block extrastyle %}{% endblock %}
+{% block extrahead %}{% endblock %}
+</head>
+
+<body class="{% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}" data-admin-utc-offset="{% now "Z" %}">
+{% block shell %}
+{% if not is_popup %}
+<script>if (localStorage.getItem("at-sidebar") === "closed") document.body.classList.add("at-sidebar-closed");</script>
+<aside class="at-sidebar" id="at-sidebar">
+    {% at_index_url as index_url %}
+    <a class="at-brand" href="{{ index_url }}">
+        <img src="{% static 'img/agenda_tec_logo_menu.svg' %}" alt="AgendaTEC">
+    </a>
+    {% block usertools %}
+    {% if user.is_authenticated %}
+    <div class="at-user">
+        <span class="at-avatar" aria-hidden="true">{% firstof user.get_short_name user.get_username as at_name %}{{ at_name|slice:":1"|upper }}</span>
+        <span class="at-user-name">{% block welcome-msg %}{% firstof user.get_short_name user.get_username %}{% endblock %}</span>
+    </div>
+    {% endif %}
+    {% endblock %}
+    {% block nav-sidebar %}
+    {% at_menu as menu %}
+    <nav class="at-nav" aria-label="Menu principal">
+        <a class="at-nav-item{% if request.path == index_url %} active{% endif %}" href="{{ index_url }}">{% at_icon "dashboard" %}<span>{% at_is_student as at_student %}{% if at_student %}Início{% else %}Dashboard{% endif %}</span></a>
+        {% for group in menu %}
+        <div class="at-nav-header">{{ group.name }}</div>
+        {% for item in group.items %}
+        <a class="at-nav-item{% if item.active %} active{% endif %}" href="{{ item.url }}">{{ item.icon }}<span>{{ item.name }}</span></a>
+        {% endfor %}
+        {% endfor %}
+    </nav>
+    {% endblock %}
+</aside>
+{% endif %}
+
+<div class="at-main" id="container">
+    {% if not is_popup %}
+    {% block header %}
+    <header class="at-topbar" id="header">
+        <button type="button" class="at-burger" id="at-burger" aria-label="Abrir ou fechar o menu" aria-controls="at-sidebar">
+            <span></span><span></span><span></span>
+        </button>
+        {% block nav-global %}{% endblock %}
+        {% if user.is_authenticated %}
+        <div class="at-usermenu">
+            <button type="button" class="at-usermenu-btn" id="at-usermenu-btn" aria-haspopup="true" aria-expanded="false" aria-label="Conta de {% firstof user.get_short_name user.get_username %}">{% firstof user.get_short_name user.get_username as at_name %}{{ at_name|slice:":1"|upper }}</button>
+            <div class="at-usermenu-panel" id="at-usermenu-panel" hidden>
+                {% block userlinks %}
+                {% if user.has_usable_password %}
+                <a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a>
+                {% endif %}
+                <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">{% translate 'Log out' %}</button>
+                </form>
+                {% endblock %}
+            </div>
+        </div>
+        {% endif %}
+    </header>
+    {% endblock %}
+    {% endif %}
+
+    <main class="at-content" id="content-start">
+        {% block page_head %}
+        <div class="at-page-head">
+            {% block pretitle %}{% endblock %}
+            {% block content_title %}{% if title %}<h1>{{ title }}</h1>{% endif %}{% endblock %}
+            {% if not is_popup %}
+            {% block nav-breadcrumbs %}
+            <nav class="at-breadcrumbs" aria-label="{% translate 'Breadcrumbs' %}">
+                {% block breadcrumbs %}
+                <div class="breadcrumbs">
+                    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+                    {% if title %} &rsaquo; {{ title }}{% endif %}
+                </div>
+                {% endblock %}
+            </nav>
+            {% endblock %}
+            {% endif %}
+            <div class="at-page-tools">
+                {% block page_tools %}{% endblock %}
+                {% block sample_badge %}{% endblock %}
+            </div>
+        </div>
+        {% endblock %}
+
+        {% block messages %}
+        {% if messages %}
+        <ul class="messagelist">{% for message in messages %}
+            <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message|capfirst }}</li>
+        {% endfor %}</ul>
+        {% endif %}
+        {% endblock messages %}
+
+        <div id="content" class="{% block coltype %}colM{% endblock %}">
+            {% block content_subtitle %}{% if subtitle %}<h2 class="at-subtitle">{{ subtitle }}</h2>{% endif %}{% endblock %}
+            {% block content %}
+            {% block object-tools %}{% endblock %}
+            {{ content }}
+            {% endblock %}
+            {% block sidebar %}{% endblock %}
+        </div>
+        {% block footer %}{% endblock %}
+    </main>
+</div>
+{% endblock shell %}
+<script src="{% static 'js/agendatec.js' %}"></script>
+{% block extrajs %}{% endblock %}
+</body>
+</html>

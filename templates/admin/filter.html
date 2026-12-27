@@ -1,0 +1,9 @@
+{% load i18n %}
+<div class="at-field">
+    <label for="filter-{{ title|slugify }}">{{ title|capfirst }}</label>
+    <select id="filter-{{ title|slugify }}" data-at-filter>
+        {% for choice in choices %}
+        <option data-href="{{ choice.query_string|iriencode }}"{% if choice.selected %} selected{% endif %}>{{ choice.display }}</option>
+        {% endfor %}
+    </select>
+</div>

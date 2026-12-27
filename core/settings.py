@@ -45,7 +45,7 @@ LOGOUT_REDIRECT_URL = "/"
 
 # Aplicações instaladas
 INSTALLED_APPS = [
-    "jazzmin",                      # Estilos personalizados para o Django Admin
+    "core",                         # Tema visual do painel (templates, template tags e estáticos)
     "django.contrib.admin",         # Interface de administração
     "django.contrib.auth",          # Sistema de autenticação e permissões
     "django.contrib.contenttypes",  # Relações genéricas entre modelos
@@ -135,37 +135,11 @@ LOCALE_PATHS = [BASE_DIR / "locale"]
 
 # Arquivos estáticos
 STATIC_URL = "static/"
-STATICFILES_DIRS = [BASE_DIR / "core" / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Arquivos de mídia (uploads)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
-
-JAZZMIN_SETTINGS = {
-    "site_title": "AgendaTEC",
-    "site_header": "AgendaTEC",
-    "welcome_sign": "Bem-vindo(a)!",
-    "site_brand": "AgendaTEC",
-    "login_logo": "img/agenda_tec_logo.svg",
-    "site_logo": "img/agenda_tec_logo_menu.svg",
-    "favicon": None,
-    "site_logo_classes": "img-fluid",
-    "custom_css": "css/admin_overrides_v2.css",
-    "icons": {
-        "auth": "fas fa-users-cog",
-        "auth.Group": "fas fa-users",
-        "auth.user": "fas fa-user",
-        "auth_user_custom.User": "fas fa-user",
-        "academic.AcademicContent": "fas fa-book-open",
-        "academic.AcademicFaq": "fas fa-question-circle",
-        "academic.JobOpportunity": "fas fa-briefcase",
-        "event.CalendarModelView": "fas fa-calendar-alt",
-        "event.Discipline": "fas fa-chalkboard-teacher",
-        "event.Event": "fas fa-calendar-check",
-        "event.Registration": "fas fa-user-graduate",
-    },
-}
 
 # Envio automático de mensagens
 CELERY_BROKER_URL = 'redis://redis:6379/0'
