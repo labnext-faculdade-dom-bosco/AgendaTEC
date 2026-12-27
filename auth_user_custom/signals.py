@@ -2,6 +2,7 @@ from allauth.account.signals import user_signed_up, user_logged_in
 from django.contrib.auth.models import Group
 from django.dispatch import receiver
 
+from gvdasa.schemas import StudentDiscipline, TeacherClass
 from gvdasa.services import GvdasaService
 from event.models import Discipline, Registration
 
@@ -27,17 +28,16 @@ def _get_or_create_discipline(code, name):
         discipline.save(update_fields=["name"])
     return discipline
 
-def _set_disciplines_registration(user, disciplines_list):
+def _set_disciplines_registration(user, disciplines_list: list[StudentDiscipline]):
     """ Atualiza o vínculo do aluno com as disciplinas cursadas """
     set_current_codes = set()
     for discipline in disciplines_list:
-        discipline_code = discipline.get("Descricao", "").strip()
-        discipline_name = discipline.get("DescricaoDisciplina", "").strip()
+        discipline_code = discipline.code
+        discipline_name = discipline.name
         if not discipline_code or not discipline_name:
             continue
 
-        situation = discipline.get("SituacaoNaTurma")
-        if situation not in ["Cursando"]:
+        if not discipline.attending:
             Registration.objects.filter(
                 student=user,
                 discipline__code=discipline_code,
@@ -57,12 +57,12 @@ def _set_disciplines_registration(user, disciplines_list):
         discipline__code__in=set_current_codes,
     ).delete()
 
-def _set_teacher_disciplines(user, turmas_list):
+def _set_teacher_disciplines(user, turmas_list: list[TeacherClass]):
     """ Atualiza o vínculo do professor com as disciplinas que ministra """
     set_current_codes = set()
     for turma in turmas_list:
-        discipline_code = turma.get("Descricao", "").strip()
-        discipline_name = turma.get("DescricaoDisciplina", "").strip()
+        discipline_code = turma.code
+        discipline_name = turma.name
         if not discipline_code or not discipline_name:
             continue
 
@@ -97,17 +97,15 @@ def on_user_login(sender, request, user, sociallogin=None, **kwargs):
 
     if user.groups.filter(name="Professor").exists():
         teacher_data = gvdasa_service.get_teacher_info(user.email)
-        if not teacher_data.get("ok"):
+        if not teacher_data.ok:
             return None
 
-        turmas_list = teacher_data.get("data", {}).get("turmasperiodo", [])
-        _set_teacher_disciplines(user, turmas_list)
+        _set_teacher_disciplines(user, teacher_data.data.classes)
         return None
 
     student_data = gvdasa_service.get_student_info(user.username)
 
-    if not student_data.get("ok"):
+    if not student_data.ok:
         return None
 
-    disciplines_list = student_data.get("data", {}).get("DisciplinasCursando", [])
-    _set_disciplines_registration(user, disciplines_list)
+    _set_disciplines_registration(user, student_data.data.disciplines)

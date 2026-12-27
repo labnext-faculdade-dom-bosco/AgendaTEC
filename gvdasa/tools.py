@@ -1,5 +1,7 @@
 import re
 
+from gvdasa.schemas import MOBILE_CONTACT_TYPE, Contact
+
 
 def phone_normalizer(phone_number: str) -> str:
     digits = re.sub(r'\D', '', phone_number)
@@ -7,10 +9,9 @@ def phone_normalizer(phone_number: str) -> str:
     return result if len(result) == 12 else ""
 
 
-def extract_phone_number(student_data: list) -> str:
-    phone_number_type = "Telef. Celular"
-    for contact in student_data:
-        if contact.get("TipoContatoDescricao", "") == phone_number_type:
-            phone_number = contact.get("Contato", "")
-            return phone_normalizer(phone_number)
+def extract_phone_number(contacts: list[Contact]) -> str:
+    """Celular do aluno, normalizado; "" se não houver."""
+    for contact in contacts:
+        if contact.type == MOBILE_CONTACT_TYPE:
+            return phone_normalizer(contact.value)
     return ""
