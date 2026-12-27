@@ -136,20 +136,12 @@ def at_is_student(context):
     return is_student(getattr(request, "user", None))
 
 
-@register.simple_tag
-def at_sample_dashboard():
-    """Dados de exemplo do Dashboard (ver event/sample_data.py)."""
-    from event import sample_data
+@register.simple_tag(takes_context=True)
+def at_dashboard(context):
+    """Dados do Dashboard, lidos do Moodle (ver event/moodle_data.py)."""
+    from event import moodle_data
 
-    return {
-        "courses": sample_data.COURSES,
-        "disciplines": sample_data.DISCIPLINES,
-        "periods": sample_data.PERIODS,
-        "summary": sample_data.SUMMARY,
-        "last_collection": sample_data.LAST_COLLECTION,
-        "activities": sample_data.get_activities(),
-        "overdue": sample_data.get_overdue_activities(),
-    }
+    return moodle_data.get_dashboard(context["request"].user)
 
 
 @register.filter

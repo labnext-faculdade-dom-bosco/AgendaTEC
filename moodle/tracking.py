@@ -2,61 +2,83 @@
 
 Os objetos devolvidos e o significado de cada status estão em moodle/schemas.py.
 
-`call(wsfunction, **params)` é a função que consulta o Moodle (MoodleService.call).
+`call(wsfunction, model, **params)` é a função que consulta o Moodle
+(MoodleService.call) e já devolve a resposta validada como `model`.
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Any, Callable
 
 from moodle.schemas import (
     Activity,
     ActivityStatus,
     ActivityType,
+    Assignment,
+    AssignmentsResponse,
+    CourseActivity,
     CourseTracking,
+    EnrolledUser,
+    Quiz,
+    QuizAttempt,
+    QuizAttemptsResponse,
+    QuizzesResponse,
     StudentTracking,
-    from_moodle_ts,
+    Submission,
+    SubmissionsResponse,
 )
+
+# call(wsfunction, model, **params) -> resposta validada como `model`
+MoodleCall = Callable[..., Any]
 
 
 # ---------- Busca de dados no Moodle ----------
 
-def _get_students(call, course_id: int) -> list[dict]:
-    users = call("core_enrol_get_enrolled_users", courseid=course_id)
+def _get_students(call: MoodleCall, course_id: int) -> list[EnrolledUser]:
+    users: list[EnrolledUser] = call("core_enrol_get_enrolled_users", list[EnrolledUser], courseid=course_id)
     # Ignora professores/admin: só quem tem o papel "student".
-    return [u for u in users if any(r.get("shortname") == "student" for r in u.get("roles", []))]
+    return [u for u in users if u.is_student]
 
 
-def _get_assignments(call, course_id: int) -> list[dict]:
-    data = call("mod_assign_get_assignments", **{"courseids[0]": course_id})
-    return [a for course in data.get("courses", []) for a in course.get("assignments", [])]
+def _get_assignments(call: MoodleCall, course_id: int) -> list[Assignment]:
+    data: AssignmentsResponse = call(
+        "mod_assign_get_assignments", AssignmentsResponse, **{"courseids[0]": course_id}
+    )
+    return [assignment for course in data.courses for assignment in course.assignments]
 
 
-def _get_quizzes(call, course_id: int) -> list[dict]:
-    data = call("mod_quiz_get_quizzes_by_courses", **{"courseids[0]": course_id})
-    return data.get("quizzes", [])
+def _get_quizzes(call: MoodleCall, course_id: int) -> list[Quiz]:
+    data: QuizzesResponse = call(
+        "mod_quiz_get_quizzes_by_courses", QuizzesResponse, **{"courseids[0]": course_id}
+    )
+    return data.quizzes
 
 
-def _get_submissions(call, assignments: list[dict]) -> dict[tuple[int, int], dict]:
+def _get_submissions(call: MoodleCall, assignments: list[Assignment]) -> dict[tuple[int, int], Submission]:
     """Devolve {(assignment_id, user_id): entrega}."""
     if not assignments:
         return {}
-    params = {f"assignmentids[{i}]": a["id"] for i, a in enumerate(assignments)}
-    data = call("mod_assign_get_submissions", **params)
+    params = {f"assignmentids[{i}]": a.id for i, a in enumerate(assignments)}
+    data: SubmissionsResponse = call("mod_assign_get_submissions", SubmissionsResponse, **params)
     return {
-        (item["assignmentid"], sub["userid"]): sub
-        for item in data.get("assignments", [])
-        for sub in item.get("submissions", [])
+        (item.assignment_id, submission.user_id): submission
+        for item in data.assignments
+        for submission in item.submissions
     }
 
 
-def _get_attempts(call, quizzes: list[dict], students: list[dict]) -> dict[tuple[int, int], list]:
+def _get_attempts(
+    call: MoodleCall, quizzes: list[Quiz], students: list[EnrolledUser]
+) -> dict[tuple[int, int], list[QuizAttempt]]:
     """Devolve {(quiz_id, user_id): tentativas}."""
-    def fetch(pair):
+    def fetch(pair: tuple[int, int]) -> list[QuizAttempt]:
         quiz_id, user_id = pair
-        data = call("mod_quiz_get_user_attempts", quizid=quiz_id, userid=user_id, status="all")
-        return data.get("attempts", [])
+        data: QuizAttemptsResponse = call(
+            "mod_quiz_get_user_attempts", QuizAttemptsResponse, quizid=quiz_id, userid=user_id, status="all"
+        )
+        return data.attempts
 
     # O Moodle só responde um aluno e uma prova por chamada, então faz várias em paralelo.
-    pairs = [(q["id"], s["id"]) for q in quizzes for s in students]
+    pairs = [(q.id, s.id) for q in quizzes for s in students]
     with ThreadPoolExecutor(max_workers=8) as workers:
         return dict(zip(pairs, workers.map(fetch, pairs)))
 
@@ -64,12 +86,9 @@ def _get_attempts(call, quizzes: list[dict], students: list[dict]) -> dict[tuple
 # ---------- Regras de status ----------
 
 def _activity(
-    cmid: int, kind: ActivityType, name: str, due_ts: int | None, submitted_ts: int | None,
+    cmid: int, kind: ActivityType, name: str, due: datetime | None, submitted_at: datetime | None,
     now: datetime, started: bool = False,
 ) -> Activity:
-    due = from_moodle_ts(due_ts)
-    submitted_at = from_moodle_ts(submitted_ts)
-
     if submitted_at:
         status = ActivityStatus.LATE if due and submitted_at > due else ActivityStatus.SUBMITTED
     elif started:
@@ -84,31 +103,37 @@ def _activity(
     )
 
 
-def _assign_activity(assignment: dict, submission: dict | None, now: datetime) -> Activity:
-    submitted = submission and submission.get("status") == "submitted"
+def _assign_activity(assignment: Assignment, submission: Submission | None, now: datetime) -> Activity:
+    submitted = submission is not None and submission.submitted
     return _activity(
-        assignment["cmid"], ActivityType.ASSIGN, assignment["name"],
-        due_ts=assignment.get("duedate"),
-        submitted_ts=submission.get("timemodified") if submitted else None,
+        assignment.cmid, ActivityType.ASSIGN, assignment.name,
+        due=assignment.due_date,
+        submitted_at=submission.time_modified if submitted else None,
         now=now,
     )
 
 
-def _quiz_activity(quiz: dict, attempts: list[dict], now: datetime) -> Activity:
-    finished = [a.get("timefinish", 0) for a in attempts if a.get("state") == "finished"]
+def _quiz_activity(quiz: Quiz, attempts: list[QuizAttempt], now: datetime) -> Activity:
+    finished = [a.time_finish for a in attempts if a.finished and a.time_finish]
     return _activity(
-        quiz["coursemodule"], ActivityType.QUIZ, quiz["name"],
-        due_ts=quiz.get("timeclose"),
-        submitted_ts=max(finished, default=None),
+        quiz.cmid, ActivityType.QUIZ, quiz.name,
+        due=quiz.time_close,
+        submitted_at=max(finished, default=None),
         now=now,
-        started=any(a.get("state") in ("inprogress", "overdue") for a in attempts),
+        started=any(a.open for a in attempts),
     )
 
 
 # ---------- Função principal ----------
 
-def build_course_tracking(call, course_id: int, now: datetime) -> CourseTracking:
+def build_course_tracking(
+    call: MoodleCall, course_id: int, now: datetime, user_id: int | None = None
+) -> CourseTracking:
+    """Com `user_id`, traz só esse aluno: as tentativas de prova custam uma chamada
+    por aluno e por prova, então isso evita consultar a turma inteira sem precisar."""
     students = _get_students(call, course_id)
+    if user_id is not None:
+        students = [s for s in students if s.id == user_id]
     assignments = _get_assignments(call, course_id)
     quizzes = _get_quizzes(call, course_id)
     submissions = _get_submissions(call, assignments)
@@ -117,19 +142,28 @@ def build_course_tracking(call, course_id: int, now: datetime) -> CourseTracking
     result = []
     for student in students:
         activities = [
-            _assign_activity(a, submissions.get((a["id"], student["id"])), now)
+            _assign_activity(a, submissions.get((a.id, student.id)), now)
             for a in assignments
         ] + [
-            _quiz_activity(q, attempts[(q["id"], student["id"])], now)
+            _quiz_activity(q, attempts[(q.id, student.id)], now)
             for q in quizzes
         ]
         result.append(
             StudentTracking(
-                user_id=student["id"],
-                fullname=student["fullname"],
-                last_access=from_moodle_ts(student.get("lastaccess")),
+                user_id=student.id,
+                fullname=student.fullname,
+                email=student.email,
+                last_access=student.last_access,
                 activities=activities,
             )
         )
 
-    return CourseTracking(course_id=course_id, students=result)
+    course_activities = [
+        CourseActivity(cmid=a.cmid, type=ActivityType.ASSIGN, name=a.name, due_date=a.due_date)
+        for a in assignments
+    ] + [
+        CourseActivity(cmid=q.cmid, type=ActivityType.QUIZ, name=q.name, due_date=q.time_close)
+        for q in quizzes
+    ]
+
+    return CourseTracking(course_id=course_id, students=result, activities=course_activities)

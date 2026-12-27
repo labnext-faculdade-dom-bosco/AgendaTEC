@@ -5,38 +5,44 @@
 
 {% block content_title %}{% at_is_student as is_student %}<h1>{% if is_student %}Início{% else %}Dashboard{% endif %}</h1>{% endblock %}
 {% block breadcrumbs %}{% at_is_student as is_student %}{% if not is_student %}<div class="breadcrumbs">{% translate 'Home' %} &rsaquo; Dashboard</div>{% endif %}{% endblock %}
-{% block sample_badge %}{% at_is_student as is_student %}{% if not is_student %}<span class="at-sample-badge">Dados de exemplo</span>{% endif %}{% endblock %}
 
 {% block content %}
 {% at_is_student as is_student %}
 <div id="content-main"{% if is_student %} class="at-home-student"{% endif %}>
 {# O acompanhamento das atividades é só para quem não é aluno. #}
 {% if not is_student %}
-{% at_sample_dashboard as dash %}
+{% at_dashboard as dash %}
+    {% if dash.error %}<p class="errornote">{{ dash.error }}</p>{% endif %}
 
     <section class="at-card at-dash-filters" aria-label="Filtros">
         <div class="at-field" style="width:340px">
             <label for="dash-course">Curso</label>
-            <select id="dash-course">{% for course in dash.courses %}<option>{{ course }}</option>{% endfor %}</select>
+            <select id="dash-course">
+                <option value="">Todos os cursos</option>
+                {% for course in dash.courses %}<option>{{ course }}</option>{% endfor %}
+            </select>
         </div>
         <div class="at-field" style="width:200px">
             <label for="dash-discipline">Disciplina</label>
             <select id="dash-discipline">
                 <option value="">Todas as disciplinas</option>
-                {% for discipline in dash.disciplines %}<option>{{ discipline }}</option>{% endfor %}
+                {% for discipline in dash.disciplines %}<option data-course="{{ discipline.course }}">{{ discipline.name }}</option>{% endfor %}
             </select>
         </div>
         <div class="at-field" style="width:160px">
             <label for="dash-period">Período</label>
-            <select id="dash-period">{% for period in dash.periods %}<option>{{ period }}</option>{% endfor %}</select>
+            <select id="dash-period">
+                <option value="">Todos os períodos</option>
+                {% for period in dash.periods %}<option value="{{ period.value }}">{{ period.label }}</option>{% endfor %}
+            </select>
         </div>
     </section>
 
     <section class="at-dash-stats" aria-label="Resumo">
-        <div class="at-card at-stat"><strong>{{ dash.summary.collected }}</strong><span>Atividades coletadas</span></div>
-        <div class="at-card at-stat"><strong>{{ dash.summary.completed }}</strong><span>Concluídas</span></div>
-        <div class="at-card at-stat"><strong>{{ dash.summary.in_progress }}</strong><span>Em andamento</span></div>
-        <div class="at-card at-stat danger"><strong>{{ dash.summary.overdue }}</strong><span>Não concluídas no prazo</span></div>
+        <div class="at-card at-stat"><strong id="dash-collected">{{ dash.summary.collected }}</strong><span>Atividades coletadas</span></div>
+        <div class="at-card at-stat"><strong id="dash-completed">{{ dash.summary.completed }}</strong><span>Concluídas</span></div>
+        <div class="at-card at-stat"><strong id="dash-in-progress">{{ dash.summary.in_progress }}</strong><span>Em andamento</span></div>
+        <div class="at-card at-stat danger"><strong id="dash-overdue-count">{{ dash.summary.overdue }}</strong><span>Não concluídas no prazo</span></div>
     </section>
 
     <div class="at-dash-row">
@@ -45,16 +51,16 @@
             <table class="at-table" id="dash-activities">
                 <thead>
                     <tr>
-                        <th style="width:130px">Atividade</th>
-                        <th style="width:95px">Tipo</th>
-                        <th style="width:175px">Disciplina</th>
-                        <th style="width:85px">Prazo</th>
-                        <th>Conclusão</th>
+                        <th>Atividade</th>
+                        <th style="width:84px">Tipo</th>
+                        <th style="width:27%">Disciplina</th>
+                        <th style="width:104px">Prazo</th>
+                        <th style="width:172px">Conclusão</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for activity in dash.activities %}
-                    <tr data-discipline="{{ activity.discipline }}">
+                    <tr data-discipline="{{ activity.discipline }}" data-course="{{ activity.course }}" data-period="{{ activity.period }}" data-state="{{ activity.state }}">
                         <td><a href="{% url 'admin:calendar' %}?atividade={{ activity.id }}">{{ activity.name }}</a></td>
                         <td><span class="at-pill {{ activity.type_color }}">{{ activity.type_label }}</span></td>
                         <td>{{ activity.discipline }}</td>
@@ -69,20 +75,22 @@
                     {% endfor %}
                 </tbody>
             </table>
+            <p class="at-empty" id="dash-activities-empty"{% if dash.activities %} hidden{% endif %}>Nenhuma atividade encontrada no Moodle.</p>
         </section>
 
         <section class="at-card at-dash-overdue">
             <div class="at-card-header"><h2 class="at-card-title danger">Não concluídas no prazo</h2></div>
             <ul id="dash-overdue">
                 {% for activity in dash.overdue %}
-                <li data-discipline="{{ activity.discipline }}">
+                <li data-discipline="{{ activity.discipline }}" data-course="{{ activity.course }}" data-period="{{ activity.period }}">
                     <strong>{{ activity.name }}</strong>
                     <span>{{ activity.discipline }}</span>
-                    <span class="danger">{{ activity.pending }} alunos pendentes · venceu há {{ activity.overdue_days }} dias</span>
+                    <span class="danger">{{ activity.pending_text }} · {{ activity.overdue_text }}</span>
                     <a href="{% url 'admin:activity_students' activity.id %}">Ver alunos</a>
                 </li>
                 {% endfor %}
             </ul>
+            <p class="at-empty" id="dash-overdue-empty"{% if dash.overdue %} hidden{% endif %}>Nenhuma atividade vencida com alunos pendentes.</p>
         </section>
     </div>
 {% endif %}
@@ -132,15 +140,54 @@
 {% block extrajs %}
 <script>
 (function () {
-    var select = document.getElementById("dash-discipline");
-    if (!select) return;
-    function apply() {
-        var value = select.value;
-        document.querySelectorAll("#dash-activities tbody tr, #dash-overdue li").forEach(function (el) {
-            el.hidden = !!value && el.dataset.discipline !== value;
-        });
+    var discipline = document.getElementById("dash-discipline");
+    if (!discipline) return;
+    var course = document.getElementById("dash-course");
+    var period = document.getElementById("dash-period");
+    var rows = document.querySelectorAll("#dash-activities tbody tr");
+    var overdue = document.querySelectorAll("#dash-overdue li");
+
+    function matches(el) {
+        return (!course.value || el.dataset.course === course.value)
+            && (!discipline.value || el.dataset.discipline === discipline.value)
+            && (!period.value || el.dataset.period === period.value);
     }
-    select.addEventListener("change", apply);
+
+    function apply() {
+        var count = { completed: 0, in_progress: 0, overdue: 0 };
+        var shown = 0, shownOverdue = 0;
+        rows.forEach(function (row) {
+            row.hidden = !matches(row);
+            if (!row.hidden) { shown++; count[row.dataset.state]++; }
+        });
+        overdue.forEach(function (item) {
+            item.hidden = !matches(item);
+            if (!item.hidden) shownOverdue++;
+        });
+        document.getElementById("dash-collected").textContent = shown;
+        document.getElementById("dash-completed").textContent = count.completed;
+        document.getElementById("dash-in-progress").textContent = count.in_progress;
+        document.getElementById("dash-overdue-count").textContent = count.overdue;
+        document.getElementById("dash-activities-empty").hidden = shown > 0;
+        document.getElementById("dash-overdue-empty").hidden = shownOverdue > 0;
+    }
+
+    /* Ao escolher um curso, só as disciplinas dele ficam na lista. */
+    course.addEventListener("change", function () {
+        var reset = false;
+        Array.prototype.forEach.call(discipline.options, function (option) {
+            var hide = !!option.value && !!course.value && option.dataset.course !== course.value;
+            option.hidden = hide;
+            if (hide && option.selected) reset = true;
+        });
+        if (reset) {
+            discipline.value = "";
+            discipline.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        apply();
+    });
+    discipline.addEventListener("change", apply);
+    period.addEventListener("change", apply);
 })();
 </script>
 {% endblock %}
