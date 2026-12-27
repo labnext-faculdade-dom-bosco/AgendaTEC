@@ -11,7 +11,7 @@ class Discipline(models.Model):
         unique=True,
         null=True, blank=True,
         verbose_name="Código",
-        help_text="Código GVDASA.",
+        help_text="Preenchido pelo Moodle no login (moodle:<id do curso>).",
     )
     description = models.TextField(null=True, blank=True, verbose_name="Descrição")
     teacher = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, verbose_name="Professor(a)")
