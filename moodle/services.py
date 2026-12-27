@@ -18,6 +18,8 @@ from moodle.schemas import (
     CourseCompletionResponse,
     CourseCompletionResult,
     CourseContentResult,
+    CourseProfile,
+    CourseRolesResult,
     CourseSection,
     CourseTrackingResult,
     CoursesResult,
@@ -142,6 +144,32 @@ class MoodleService:
             UsersResult,
             lambda: self.call("core_user_get_users_by_field", list[MoodleUser], field=field, **{"values[0]": value})
         )
+
+    def find_user(self, username: str, email: str) -> UsersResult:
+        """Localiza a pessoa pelo nome de usuário e, se não achar, pelo e-mail.
+
+        `data` vazio com `ok` quer dizer que ela não existe no Moodle.
+        """
+        result = UsersResult(ok=True, data=[])
+        for field, value in (("username", username), ("email", email)):
+            if not value:
+                continue
+            result = self.search_users(field, value.lower())
+            if not result.ok or result.data:
+                break
+        return result
+
+    def get_course_roles(self, course_id: int, user_id: int) -> CourseRolesResult:
+        """Papéis (shortname) da pessoa no curso."""
+        def query() -> list[str]:
+            profiles = self.call(
+                "core_user_get_course_user_profiles",
+                list[CourseProfile],
+                **{"userlist[0][userid]": user_id, "userlist[0][courseid]": course_id},
+            )
+            return [role.shortname for profile in profiles for role in profile.roles]
+
+        return self._result(CourseRolesResult, query)
 
     def get_enrolled_users(self, course_id: int) -> EnrolledUsersResult:
         """Todos os matriculados no curso (alunos e professores)."""

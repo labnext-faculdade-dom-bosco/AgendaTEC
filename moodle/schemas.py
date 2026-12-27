@@ -108,6 +108,16 @@ class EnrolledUser(MoodleModel):
         return [role.get("shortname", "") if isinstance(role, dict) else role for role in roles or []]
 
 
+class Role(MoodleModel):
+    """Papel de uma pessoa em um curso."""
+    shortname: str = Field(description='Ex.: "student", "editingteacher", "teacher"')
+
+
+class CourseProfile(MoodleModel):
+    """Perfil de uma pessoa dentro de um curso."""
+    roles: list[Role] = Field(default_factory=list)
+
+
 class CompletionCriterion(MoodleModel):
     title: str = ""
     complete: bool = False
@@ -316,6 +326,10 @@ class CourseCompletionResult(MoodleResult):
 
 class UsersResult(MoodleResult):
     data: list[MoodleUser] | None = None
+
+
+class CourseRolesResult(MoodleResult):
+    data: list[str] | None = None
 
 
 class EnrolledUsersResult(MoodleResult):
