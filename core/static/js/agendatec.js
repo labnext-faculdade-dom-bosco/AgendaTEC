@@ -137,6 +137,7 @@
                 item.setAttribute("aria-selected", index === select.selectedIndex ? "true" : "false");
                 item.dataset.index = index;
                 item.textContent = opt.textContent;
+                item.hidden = opt.hidden;
                 panel.appendChild(item);
             });
         }
