@@ -11,7 +11,6 @@
 &rsaquo; Alunos
 </div>
 {% endblock %}
-{% block sample_badge %}<span class="at-sample-badge">Dados de exemplo</span>{% endblock %}
 
 {% block content %}
 <section class="at-card at-students-head">
@@ -150,7 +149,7 @@
             cell(tr, s.name);
             cell(tr, s.email);
             var access = cell(tr);
-            access.appendChild(document.createTextNode(s.last_access));
+            access.appendChild(document.createTextNode(s.last_access_text));
             var ago = document.createElement("span");
             ago.className = "at-ago" + (s.days > 5 ? " late" : "");
             ago.textContent = s.ago;
@@ -206,7 +205,7 @@
 
     document.getElementById("st-export").addEventListener("click", function () {
         var rows = [["Aluno", "E-mail", "Último acesso", "Situação"]].concat(filtered().map(function (s) {
-            return [s.name, s.email, s.last_access, s.done ? "Concluiu" : "Não concluiu"];
+            return [s.name, s.email, s.last_access_text, s.done ? "Concluiu" : "Não concluiu"];
         }));
         var csv = rows.map(function (r) {
             return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(";");

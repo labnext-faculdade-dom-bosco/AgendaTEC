@@ -7,7 +7,8 @@ from django.shortcuts import render, redirect
 from django.http import Http404, HttpResponseRedirect
 from event.models import Event, Discipline, Registration, CalendarModelView
 from event.forms import ExcelImportForm
-from event import sample_data
+from event import moodle_data
+from event.calendar_events import get_calendar_events
 from core.templatetags.agendatec import is_student
 from django.utils import timezone
 from datetime import datetime
@@ -172,8 +173,8 @@ class RegistrationAdmin(admin.ModelAdmin):
 class CalendarViewAdmin(admin.ModelAdmin):
     """Calendário de atividades e lista de alunos por atividade.
 
-    Por enquanto as duas telas exibem os dados de exemplo de
-    event/sample_data.py (ainda não há coleta real do Moodle).
+    As tarefas e provas vêm do Moodle (event/moodle_data.py); os eventos
+    cadastrados no AgendaTEC vêm de event/calendar_events.py.
     """
     template_name = "event/calendar.html"
     students_template_name = "event/activity_students.html"
@@ -191,13 +192,18 @@ class CalendarViewAdmin(admin.ModelAdmin):
         return custom_urls + urls
 
     def get_calendar_view(self, request, *args, **kwargs):
+        data = moodle_data.load(request.user)
+        events = get_calendar_events(request.user)
+        items = [a.model_dump(mode="json") for a in data.activities]
+        items += [e.model_dump(mode="json") for e in events]
         context = {
             **self.admin_site.each_context(request),
             "title": "Calendário",
-            "activities": sample_data.get_activities(),
-            "disciplines": sample_data.DISCIPLINES,
-            "activity_types": sample_data.ACTIVITY_TYPES,
-            "reference_date": sample_data.REFERENCE_DATE.strftime("%Y-%m-%d"),
+            "activities": items,
+            "moodle_error": data.error,
+            "disciplines": sorted({a.discipline for a in data.activities} | {e.discipline for e in events}),
+            "activity_types": moodle_data.ACTIVITY_TYPES,
+            "reference_date": timezone.localdate().strftime("%Y-%m-%d"),
         }
         return render(request, self.template_name, context=context)
 
@@ -205,14 +211,14 @@ class CalendarViewAdmin(admin.ModelAdmin):
         # A lista traz dados de outros alunos: o perfil Aluno não tem acesso.
         if is_student(request.user):
             raise PermissionDenied
-        activity = sample_data.get_activity(activity_id)
+        activity = moodle_data.get_activity(request.user, activity_id)
         if activity is None:
             raise Http404("Atividade não encontrada.")
         context = {
             **self.admin_site.each_context(request),
             "title": "Alunos",
             "activity": activity,
-            "students": sample_data.get_students(activity),
+            "students": [s.model_dump(mode="json") for s in moodle_data.get_students(activity)],
         }
         return render(request, self.students_template_name, context=context)
 

@@ -15,9 +15,9 @@
 &rsaquo; Calendário
 </div>
 {% endblock %}
-{% block sample_badge %}<span class="at-sample-badge">Dados de exemplo</span>{% endblock %}
 
 {% block content %}
+{% if moodle_error %}<p class="errornote">{{ moodle_error }}</p>{% endif %}
 <div class="at-card at-calendar-card">
     <div id="calendar"></div>
 
@@ -31,6 +31,7 @@
         </div>
         <div class="at-calendar-legend" aria-label="Legenda">
             {% for key, type in activity_types.items %}<span class="at-pill {{ type.color }}">{{ type.label }}</span>{% endfor %}
+            <span class="at-pill purple">Evento</span>
         </div>
     </div>
 </div>
@@ -47,20 +48,23 @@
             <span class="at-pill" id="activity-type"></span>
             <dl>
                 <dt>Disciplina</dt><dd id="activity-discipline"></dd>
-                <dt>Curso</dt><dd id="activity-course"></dd>
-                <dt>Prazo</dt><dd id="activity-due"></dd>
-                <dt>Situação</dt><dd><span class="at-pill" id="activity-status"></span></dd>
+                <dt data-row="course">Curso</dt><dd data-row="course" id="activity-course"></dd>
+                <dt id="activity-due-label">Prazo</dt><dd id="activity-due"></dd>
+                <dt data-row="status">Situação</dt><dd data-row="status"><span class="at-pill" id="activity-status"></span></dd>
+                {# Só nos eventos cadastrados no AgendaTEC. #}
+                <dt data-row="location">Local</dt><dd data-row="location" id="activity-location"></dd>
+                <dt data-row="description">Descrição</dt><dd data-row="description" id="activity-description"></dd>
             </dl>
             {# Alunos não veem o andamento da turma nem a lista de alunos. #}
             {% at_is_student as is_student %}
-            <div class="at-modal-progress"{% if is_student %} style="display:none"{% endif %}>
+            <div class="at-modal-progress" id="activity-progress"{% if is_student %} data-student{% endif %}>
                 <span class="at-progress"><span id="activity-bar"></span></span>
                 <span id="activity-progress-text"></span>
             </div>
         </div>
         <div class="at-modal-footer">
             <button type="button" class="btn btn-outline" id="activity-close">Fechar</button>
-            <a class="btn btn-primary" id="activity-students" href="#"{% if is_student %} style="display:none"{% endif %}>Alunos</a>
+            <a class="btn btn-primary" id="activity-students" href="#"{% if is_student %} data-student{% endif %}>Alunos</a>
         </div>
     </div>
 </div>
@@ -83,7 +87,24 @@
     var modal = document.getElementById("activity-modal");
     var lastFocus = null;
 
+    /* Mostra ou esconde uma linha (rótulo + valor) do detalhe. */
+    function showRow(name, visible) {
+        modal.querySelectorAll('[data-row="' + name + '"]').forEach(function (el) { el.hidden = !visible; });
+    }
+
     function openModal(activity) {
+        var isEvent = !!activity.is_event;
+        var progress = document.getElementById("activity-progress");
+        var studentsLink = document.getElementById("activity-students");
+        /* Evento do AgendaTEC não tem curso, situação nem andamento da turma;
+           e o aluno nunca vê o andamento nem a lista de alunos. */
+        showRow("course", !isEvent);
+        showRow("status", !isEvent);
+        showRow("location", isEvent && !!activity.location);
+        showRow("description", isEvent && !!activity.description);
+        progress.hidden = isEvent || progress.hasAttribute("data-student");
+        studentsLink.hidden = isEvent || studentsLink.hasAttribute("data-student");
+        document.getElementById("activity-due-label").textContent = isEvent ? "Data" : "Prazo";
         document.getElementById("activity-title").textContent = activity.name;
         var type = document.getElementById("activity-type");
         type.className = "at-pill " + activity.type_color;
@@ -91,6 +112,14 @@
         document.getElementById("activity-discipline").textContent = activity.discipline;
         document.getElementById("activity-course").textContent = activity.course;
         document.getElementById("activity-due").textContent = activity.due_long;
+        if (isEvent) {
+            document.getElementById("activity-location").textContent = activity.location;
+            document.getElementById("activity-description").textContent = activity.description;
+            lastFocus = document.activeElement;
+            modal.hidden = false;
+            document.getElementById("activity-close").focus();
+            return;
+        }
         var status = document.getElementById("activity-status");
         status.className = "at-pill " + activity.status_color;
         status.textContent = activity.status_label;
@@ -119,12 +148,12 @@
     function events(info, success) {
         var discipline = filter.value;
         success(activities.filter(function (a) {
-            return !discipline || a.discipline === discipline;
+            return a.start && (!discipline || a.discipline === discipline);
         }).map(function (a) {
             return {
                 id: String(a.id),
                 title: a.name,
-                start: a.due,
+                start: a.start,
                 classNames: ["at-event", a.type_color]
             };
         }));
@@ -133,7 +162,6 @@
     var calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
         initialView: "dayGridMonth",
         initialDate: referenceDate,
-        now: referenceDate + "T12:00:00",
         locale: "pt-br",
         events: events,
         headerToolbar: {
@@ -191,7 +219,7 @@
     /* Abre direto o detalhe quando a página vem com ?atividade=<id>. */
     var wanted = byId[new URLSearchParams(window.location.search).get("atividade")];
     if (wanted) {
-        calendar.gotoDate(wanted.due);
+        if (wanted.start) calendar.gotoDate(wanted.start);
         openModal(wanted);
     }
 })();
