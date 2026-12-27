@@ -6,7 +6,8 @@ GVDASA manda. Campos que a GVDASA mandar a mais são ignorados.
 Conferido com respostas reais em 27/12/2026: os campos de Student, Teacher e
 TeacherClass. Os itens de DisciplinasCursando e PessoaContatos vieram vazios
 nessa conferência, então StudentDiscipline e Contact seguem os nomes que o
-código já lia.
+código já lia. Por isso os campos de StudentDiscipline são obrigatórios: se o
+nome real for outro, a consulta falha em vez de devolver disciplinas vazias.
 """
 from typing import Annotated
 
@@ -48,10 +49,15 @@ class GvdasaModel(BaseModel):
 
 
 class StudentDiscipline(GvdasaModel):
-    """Disciplina na matrícula do aluno."""
-    code: Text = Field(default="", validation_alias="Descricao", description="Código da turma na GVDASA")
-    name: Text = Field(default="", validation_alias="DescricaoDisciplina")
-    situation: Text = Field(default="", validation_alias="SituacaoNaTurma", description='Ex.: "Cursando"')
+    """Disciplina na matrícula do aluno.
+
+    Os três campos são obrigatórios de propósito: o login apaga as matrículas
+    que não vierem aqui, então um item sem eles (por exemplo, se a GVDASA mudar
+    o nome de um campo) precisa falhar a consulta, e não virar texto vazio.
+    """
+    code: Text = Field(validation_alias="Descricao", description="Código da turma na GVDASA")
+    name: Text = Field(validation_alias="DescricaoDisciplina")
+    situation: Text = Field(validation_alias="SituacaoNaTurma", description='Ex.: "Cursando"')
 
     @property
     def attending(self) -> bool:
@@ -81,8 +87,10 @@ class TeacherClass(GvdasaModel):
     """Turma que o professor ministra no período."""
     class_id: int | None = Field(default=None, validation_alias="codigo_turma")
     teacher_id: int | None = Field(default=None, validation_alias="codigo_professor")
-    code: Text = Field(default="", validation_alias="Descricao", description="Código da turma na GVDASA")
-    name: Text = Field(default="", validation_alias="DescricaoDisciplina")
+    # Obrigatórios pelo mesmo motivo de StudentDiscipline: o login desvincula o
+    # professor das disciplinas que não vierem aqui.
+    code: Text = Field(validation_alias="Descricao", description="Código da turma na GVDASA")
+    name: Text = Field(validation_alias="DescricaoDisciplina")
 
 
 class Teacher(GvdasaModel):

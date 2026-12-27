@@ -5,7 +5,7 @@ do Moodle o usuário enxerga e converte o acompanhamento (moodle/schemas.py)
 nos modelos que as telas usam (event/schemas.py).
 
 Quem vê o quê:
-- superusuário: todos os cursos do Moodle;
+- superusuário: todos os cursos ativos do Moodle (visíveis e não encerrados);
 - professor e aluno: os cursos em que estão matriculados no Moodle. O usuário
   do Moodle é localizado pelo nome de usuário e, se não achar, pelo e-mail.
 
@@ -102,12 +102,16 @@ def _courses(service: MoodleService, user) -> list[MoodleCourse] | None:
     def load():
         categories = {c.id: c.name for c in _data(service.get_categories())}
         if user.is_superuser:
-            rows = [c for c in _data(service.get_courses()) if c.format != "site"]
+            rows = _data(service.get_courses())
         else:
             moodle_id = _moodle_user_id(service, user)
             if not moodle_id:
                 return False
             rows = _data(service.get_user_courses(moodle_id))
+        # Cursos ocultos ou já encerrados ficam de fora: cada curso custa várias
+        # consultas ao Moodle, e o histórico de semestres antigos só cresce.
+        now = timezone.now()
+        rows = [c for c in rows if c.is_active(now)]
         return [
             MoodleCourse(id=c.id, name=c.fullname, course=categories.get(c.category_id, ""))
             for c in rows
@@ -117,8 +121,19 @@ def _courses(service: MoodleService, user) -> list[MoodleCourse] | None:
     return None if courses is False else courses
 
 
-def _tracking(service: MoodleService, course_id: int) -> CourseTracking:
-    return _cached(f"moodle:tracking:{course_id}", lambda: _data(service.get_course_tracking(course_id)))
+def _tracking(service: MoodleService, course_id: int, user_id: int | None = None) -> CourseTracking:
+    """Acompanhamento do curso. Com `user_id`, só o desse aluno, que custa muito
+    menos consultas; se o da turma inteira já estiver em cache, ele é reaproveitado."""
+    whole_course = f"moodle:tracking:{course_id}"
+    if user_id is None:
+        return _cached(whole_course, lambda: _data(service.get_course_tracking(course_id)))
+    cached = cache.get(whole_course)
+    if cached is not None:
+        return cached
+    return _cached(
+        f"{whole_course}:{user_id}",
+        lambda: _data(service.get_course_tracking(course_id, user_id=user_id)),
+    )
 
 
 def _activity(
@@ -193,7 +208,7 @@ def load(user) -> ActivityList:
             return ActivityList(error=ERROR_USER_NOT_FOUND)
         own_moodle_id = _moodle_user_id(service, user) if is_student(user) else None
         with ThreadPoolExecutor(max_workers=4) as workers:
-            trackings = list(workers.map(lambda course: _tracking(service, course.id), courses))
+            trackings = list(workers.map(lambda course: _tracking(service, course.id, own_moodle_id), courses))
     except MoodleUnavailable as error:
         _logger.error("Falha ao montar os dados do Moodle: %s", error)
         return ActivityList(error=ERROR_UNAVAILABLE)

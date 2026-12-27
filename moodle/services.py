@@ -178,7 +178,11 @@ class MoodleService:
             ).attempts
         )
 
-    def get_course_tracking(self, course_id: int, now: datetime | None = None) -> CourseTrackingResult:
-        """Status de cada tarefa e prova por aluno."""
+    def get_course_tracking(
+        self, course_id: int, now: datetime | None = None, user_id: int | None = None
+    ) -> CourseTrackingResult:
+        """Status de cada tarefa e prova por aluno; com `user_id`, só o desse aluno (bem mais leve)."""
         now = now or datetime.now(timezone.utc)
-        return self._result(CourseTrackingResult, lambda: build_course_tracking(self.call, course_id, now))
+        return self._result(
+            CourseTrackingResult, lambda: build_course_tracking(self.call, course_id, now, user_id)
+        )

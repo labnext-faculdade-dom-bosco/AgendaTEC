@@ -63,6 +63,12 @@ class Course(MoodleModel):
     # core_course_get_courses chama de "categoryid"; core_enrol_get_users_courses, de "category".
     category_id: int | None = Field(default=None, validation_alias=AliasChoices("categoryid", "category"))
     format: str = Field(default="", description='"site" é a página inicial, não um curso de verdade')
+    visible: bool = Field(default=True, description="False se o curso está oculto para os alunos")
+    end_date: MoodleDatetime = Field(default=None, validation_alias="enddate", description="None = sem data de término")
+
+    def is_active(self, now: datetime) -> bool:
+        """Curso de verdade, visível e que ainda não terminou."""
+        return self.format != "site" and self.visible and (self.end_date is None or self.end_date > now)
 
 
 class CourseModule(MoodleModel):

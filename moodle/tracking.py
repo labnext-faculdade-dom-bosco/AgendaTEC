@@ -126,8 +126,14 @@ def _quiz_activity(quiz: Quiz, attempts: list[QuizAttempt], now: datetime) -> Ac
 
 # ---------- Função principal ----------
 
-def build_course_tracking(call: MoodleCall, course_id: int, now: datetime) -> CourseTracking:
+def build_course_tracking(
+    call: MoodleCall, course_id: int, now: datetime, user_id: int | None = None
+) -> CourseTracking:
+    """Com `user_id`, traz só esse aluno: as tentativas de prova custam uma chamada
+    por aluno e por prova, então isso evita consultar a turma inteira sem precisar."""
     students = _get_students(call, course_id)
+    if user_id is not None:
+        students = [s for s in students if s.id == user_id]
     assignments = _get_assignments(call, course_id)
     quizzes = _get_quizzes(call, course_id)
     submissions = _get_submissions(call, assignments)
