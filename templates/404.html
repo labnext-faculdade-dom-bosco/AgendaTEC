@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% load agendatec %}
+
+{% block title %}Página não encontrada | AgendaTEC{% endblock %}
+{% block bodyclass %}error-page{% endblock %}
+{% block page_head %}{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="at-error-page">
+    <div class="at-error-code">404</div>
+    <h1 class="at-error-title">Página não encontrada</h1>
+    <p class="at-error-text">A página que você procura não existe ou foi movida. Verifique o endereço ou volte ao início.</p>
+    <a href="{% at_index_url %}" class="btn btn-primary">Voltar ao início</a>
+</div>
+{% endblock %}

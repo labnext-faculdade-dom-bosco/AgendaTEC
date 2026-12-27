@@ -1,12 +1,14 @@
 from django import forms
 from django.contrib import admin
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.urls import path
 from django.shortcuts import render, redirect
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from event.models import Event, Discipline, Registration, CalendarModelView
 from event.forms import ExcelImportForm
+from event import sample_data
+from core.templatetags.agendatec import is_student
 from django.utils import timezone
 from datetime import datetime
 import openpyxl
@@ -23,6 +25,7 @@ class DisciplineAdmin(admin.ModelAdmin):
 class EventAdmin(admin.ModelAdmin):
     list_display = ('title', 'description',)
     search_fields = ('title',)
+    search_placeholder = "Título ou descrição"
     list_filter = ()
 
     change_list_template = "event/event_changelist.html"
@@ -167,12 +170,23 @@ class RegistrationAdmin(admin.ModelAdmin):
 
 @admin.register(CalendarModelView)
 class CalendarViewAdmin(admin.ModelAdmin):
+    """Calendário de atividades e lista de alunos por atividade.
+
+    Por enquanto as duas telas exibem os dados de exemplo de
+    event/sample_data.py (ainda não há coleta real do Moodle).
+    """
     template_name = "event/calendar.html"
+    students_template_name = "event/activity_students.html"
 
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
             path("calendar/", self.admin_site.admin_view(self.get_calendar_view), name='calendar'),
+            path(
+                "calendar/atividade/<int:activity_id>/alunos/",
+                self.admin_site.admin_view(self.get_students_view),
+                name='activity_students',
+            ),
         ]
         return custom_urls + urls
 
@@ -180,8 +194,27 @@ class CalendarViewAdmin(admin.ModelAdmin):
         context = {
             **self.admin_site.each_context(request),
             "title": "Calendário",
+            "activities": sample_data.get_activities(),
+            "disciplines": sample_data.DISCIPLINES,
+            "activity_types": sample_data.ACTIVITY_TYPES,
+            "reference_date": sample_data.REFERENCE_DATE.strftime("%Y-%m-%d"),
         }
         return render(request, self.template_name, context=context)
+
+    def get_students_view(self, request, activity_id, *args, **kwargs):
+        # A lista traz dados de outros alunos: o perfil Aluno não tem acesso.
+        if is_student(request.user):
+            raise PermissionDenied
+        activity = sample_data.get_activity(activity_id)
+        if activity is None:
+            raise Http404("Atividade não encontrada.")
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Alunos",
+            "activity": activity,
+            "students": sample_data.get_students(activity),
+        }
+        return render(request, self.students_template_name, context=context)
 
     def changelist_view(self, request, extra_context=None):
         return HttpResponseRedirect('calendar/')

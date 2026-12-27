@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% load agendatec %}
+
+{% block title %}Acesso negado | AgendaTEC{% endblock %}
+{% block bodyclass %}error-page{% endblock %}
+{% block page_head %}{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="at-error-page">
+    <div class="at-error-code">403</div>
+    <h1 class="at-error-title">Acesso negado</h1>
+    <p class="at-error-text">Você não tem permissão para acessar esta página. Se acredita que isso é um engano, fale com a equipe responsável.</p>
+    <a href="{% at_index_url %}" class="btn btn-primary">Voltar ao início</a>
+</div>
+{% endblock %}
