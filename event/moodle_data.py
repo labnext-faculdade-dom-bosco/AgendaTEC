@@ -86,13 +86,8 @@ def _data(result: MoodleResult):
 def _moodle_user_id(service: MoodleService, user) -> int:
     """ID do usuário no Moodle; 0 se ele não existir lá."""
     def load():
-        for field, value in (("username", user.get_username()), ("email", user.email)):
-            if not value:
-                continue
-            found = _data(service.search_users(field, value.lower()))
-            if found:
-                return found[0].id
-        return 0
+        found = _data(service.find_user(user.get_username(), user.email))
+        return found[0].id if found else 0
 
     return _cached(f"moodle:user:{user.pk}", load, LOOKUP_CACHE_SECONDS)
 
