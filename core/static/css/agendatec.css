@@ -402,6 +402,9 @@ input[type="checkbox"]:checked {
     position: absolute;
     top: 39px; left: 0;
     min-width: calc(100% + 6px);
+    /* Cresce até caber o nome mais longo, sem passar de 420px nem da tela. */
+    width: max-content;
+    max-width: min(420px, calc(100vw - 32px));
     padding: 4px;
     background: #fff;
     border: 1px solid var(--at-input-border);
@@ -415,14 +418,19 @@ input[type="checkbox"]:checked {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 34px;
-    padding: 0 10px;
+    gap: 8px;
+    /* Altura mínima, não fixa: nomes longos quebram linha sem invadir o item de baixo. */
+    min-height: 34px;
+    padding: 7px 10px;
     border-radius: 3px;
     font-size: 13px;
+    line-height: 1.35;
     color: var(--at-text);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
+.at-select-option + .at-select-option { margin-top: 2px; }
 .at-select-option[hidden] { display: none; }
 .at-select-option:hover, .at-select-option.focus { background: #f1f3f5; }
 .at-select-option.selected { background: #e8f2fc; color: var(--at-primary); font-weight: 600; }
@@ -535,25 +543,24 @@ input[type="checkbox"]:checked {
     padding: 16px 16px 16px;
     border-bottom: 1px solid var(--at-line);
 }
+/* Filtros num cartão próprio, separado do cartão da tabela. */
+.at-card.at-toolbar { border-bottom: 0; }
 .at-toolbar form { display: contents; }
 .at-toolbar .at-field { width: 220px; }
 .at-toolbar .at-field.search { width: 300px; }
 .at-toolbar label { margin-bottom: 4px; }
 
-.actions {
-    display: flex;
+/* Lixeira de exclusão no fim de cada linha da listagem. */
+#result_list th.column-row_delete, #result_list td.field-row_delete { width: 52px; padding-left: 0; text-align: right; }
+.at-row-delete {
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    height: 64px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--at-line);
-    font-size: 14px;
-    color: var(--at-muted);
+    justify-content: center;
+    width: 30px; height: 30px;
+    border-radius: 4px;
+    color: var(--at-danger);
 }
-.actions label { display: block; width: 220px; }
-.actions .at-select { width: 220px; }
-.actions .button { min-width: 43px; padding: 0 14px; }
-.actions .action-counter, .actions .all, .actions .question, .actions .clear { margin-left: 1px; }
+.at-row-delete:hover, .at-row-delete:focus-visible { background: #f8d7da; color: #842029; }
 
 .paginator {
     display: flex;
@@ -793,8 +800,6 @@ body.login { display: flex; flex-direction: column; align-items: center; }
 .at-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .at-sidebar-backdrop { display: none; }
 .readonly, .at-detail .readonly, .form-row .help, .messagelist li { overflow-wrap: anywhere; }
-.at-select-panel { max-width: calc(100vw - 32px); }
-.at-select-option { white-space: normal; }
 input[type="file"] { max-width: 100%; }
 .form-row bdi, .form-row .readonly * { overflow-wrap: anywhere; }
 
@@ -882,9 +887,6 @@ input[type="file"] { max-width: 100%; }
     .at-toolbar { gap: 12px; padding: 14px 12px; }
     .at-toolbar .at-field, .at-toolbar .at-field.search { width: 100% !important; }
     .at-toolbar .button, .at-toolbar .btn, .at-toolbar input[type="submit"] { width: 100%; }
-    .actions { height: auto; flex-wrap: wrap; padding: 12px; }
-    .actions label, .actions .at-select { flex: 1 1 160px; width: auto; }
-    .actions .action-counter { flex: 1 1 100%; margin-left: 0; }
     .paginator { flex-wrap: wrap; padding: 10px 12px; }
 
     /* Tabelas do Dashboard e de Alunos: cada linha vira um bloco */

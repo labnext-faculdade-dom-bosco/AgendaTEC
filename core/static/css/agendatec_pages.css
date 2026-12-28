@@ -156,6 +156,14 @@
 .at-modal-body dt { color: var(--at-muted); }
 .at-modal-progress { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 13px; color: var(--at-muted); }
 .at-modal-progress .at-progress { width: 200px; }
+/* Popup de confirmação de exclusão (agendatec.js). */
+.at-confirm { width: 440px; }
+.at-confirm .at-modal-body { padding-top: 22px; }
+.at-confirm h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+.at-confirm p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--at-text); overflow-wrap: anywhere; }
+.at-confirm-extra p { margin-top: 12px; color: var(--at-muted); }
+.at-confirm-extra ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.at-confirm .at-modal-footer { padding-top: 20px; }
 .at-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px 20px; }
 
 /* --------------------------------------------------------------------------

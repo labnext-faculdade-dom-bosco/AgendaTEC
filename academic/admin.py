@@ -4,6 +4,7 @@ from django.db import models
 from django import forms
 from django.utils.html import format_html
 from django.contrib import admin
+from core.admin import RowDeleteMixin
 from academic.models import AcademicContent, AcademicFaq, JobOpportunity
 
 # Cor da etiqueta de cada categoria (classes .at-pill do tema).
@@ -22,7 +23,7 @@ class PdfClearableFileInput(forms.ClearableFileInput):
 
 
 @admin.register(AcademicContent)
-class AcademicContentAdmin(admin.ModelAdmin):
+class AcademicContentAdmin(RowDeleteMixin, admin.ModelAdmin):
     list_display = ("title", "description", "colored_category", "pdf_link",)
     search_fields = ("title", "description", "category",)
     search_placeholder = "Título ou descrição"
@@ -67,7 +68,7 @@ class AcademicContentAdmin(admin.ModelAdmin):
 
 
 @admin.register(AcademicFaq)
-class AcademicFaqAdmin(admin.ModelAdmin):
+class AcademicFaqAdmin(RowDeleteMixin, admin.ModelAdmin):
     list_display = ("question", "answer",)
     search_fields = ("question", "answer",)
     search_placeholder = "Pergunta ou resposta"
@@ -75,7 +76,7 @@ class AcademicFaqAdmin(admin.ModelAdmin):
 
 
 @admin.register(JobOpportunity)
-class JobOpportunityAdmin(admin.ModelAdmin):
+class JobOpportunityAdmin(RowDeleteMixin, admin.ModelAdmin):
     list_display = ("title", "description", "contract_type",)
     search_fields = ("title", "description", "contract_type", )
     search_placeholder = "Título ou descrição"

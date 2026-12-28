@@ -9,6 +9,7 @@ from event.models import Event, Discipline, Registration, CalendarModelView
 from event.forms import ExcelImportForm
 from event import moodle_data
 from event.calendar_events import get_calendar_events
+from core.admin import RowDeleteMixin
 from core.templatetags.agendatec import is_student
 from django.utils import timezone
 from datetime import datetime
@@ -16,14 +17,14 @@ import openpyxl
 
 
 @admin.register(Discipline)
-class DisciplineAdmin(admin.ModelAdmin):
+class DisciplineAdmin(RowDeleteMixin, admin.ModelAdmin):
     list_display = ('name', 'description',)
     search_fields = ('name',)
     list_filter = ()
 
 
 @admin.register(Event)
-class EventAdmin(admin.ModelAdmin):
+class EventAdmin(RowDeleteMixin, admin.ModelAdmin):
     list_display = ('title', 'description',)
     search_fields = ('title',)
     search_placeholder = "Título ou descrição"
@@ -148,7 +149,7 @@ class EventAdmin(admin.ModelAdmin):
 
 
 @admin.register(Registration)
-class RegistrationAdmin(admin.ModelAdmin):
+class RegistrationAdmin(RowDeleteMixin, admin.ModelAdmin):
     list_display = ('discipline', 'get_teacher_name')
     list_display_links = None
     search_fields = ('student__username',)
