@@ -543,25 +543,24 @@ input[type="checkbox"]:checked {
     padding: 16px 16px 16px;
     border-bottom: 1px solid var(--at-line);
 }
+/* Filtros num cartão próprio, separado do cartão da tabela. */
+.at-card.at-toolbar { border-bottom: 0; }
 .at-toolbar form { display: contents; }
 .at-toolbar .at-field { width: 220px; }
 .at-toolbar .at-field.search { width: 300px; }
 .at-toolbar label { margin-bottom: 4px; }
 
-.actions {
-    display: flex;
+/* Lixeira de exclusão no fim de cada linha da listagem. */
+#result_list th.column-row_delete, #result_list td.field-row_delete { width: 52px; padding-left: 0; text-align: right; }
+.at-row-delete {
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    height: 64px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--at-line);
-    font-size: 14px;
-    color: var(--at-muted);
+    justify-content: center;
+    width: 30px; height: 30px;
+    border-radius: 4px;
+    color: var(--at-danger);
 }
-.actions label { display: block; width: 220px; }
-.actions .at-select { width: 220px; }
-.actions .button { min-width: 43px; padding: 0 14px; }
-.actions .action-counter, .actions .all, .actions .question, .actions .clear { margin-left: 1px; }
+.at-row-delete:hover, .at-row-delete:focus-visible { background: #f8d7da; color: #842029; }
 
 .paginator {
     display: flex;
@@ -801,8 +800,6 @@ body.login { display: flex; flex-direction: column; align-items: center; }
 .at-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .at-sidebar-backdrop { display: none; }
 .readonly, .at-detail .readonly, .form-row .help, .messagelist li { overflow-wrap: anywhere; }
-.at-select-panel { max-width: calc(100vw - 32px); }
-.at-select-option { white-space: normal; }
 input[type="file"] { max-width: 100%; }
 .form-row bdi, .form-row .readonly * { overflow-wrap: anywhere; }
 
