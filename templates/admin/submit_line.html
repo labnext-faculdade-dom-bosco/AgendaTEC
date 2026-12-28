@@ -10,5 +10,10 @@
         {% if show_save_and_add_another %}<input type="submit" value="{% translate 'Save and add another' %}" name="_addanother">{% endif %}
         {% if show_close %}<a href="{% url opts|admin_urlname:'changelist' %}" class="btn btn-danger">{% translate 'Close' %}</a>{% endif %}
     </div>
+    {% if show_delete_link and original %}
+    <div class="at-submit-side">
+        <a href="{% url opts|admin_urlname:'delete' original.pk|admin_urlquote %}" class="btn btn-danger" data-at-delete data-name="{{ original }}">Excluir</a>
+    </div>
+    {% endif %}
 {% endblock %}
 </div>

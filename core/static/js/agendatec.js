@@ -225,3 +225,154 @@
         }
     });
 })();
+
+/* ---------------- Popup de confirmação de exclusão ----------------
+   Links com data-at-delete (lixeira da listagem e botão "Excluir" do registro)
+   apontam para a tela de exclusão do Django. Em vez de abrir essa tela, o clique
+   mostra um popup; por trás, a tela é lida para saber o que mais será excluído
+   junto e se a exclusão é permitida. Sem JavaScript, o link segue funcionando. */
+(function () {
+    var overlay, title, text, extra, confirmBtn, cancelBtn, lastFocus, pending;
+
+    function el(tag, className, content) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (content) node.textContent = content;
+        return node;
+    }
+
+    function build() {
+        overlay = el("div", "at-modal-overlay");
+        overlay.hidden = true;
+        var modal = el("div", "at-modal at-confirm");
+        modal.setAttribute("role", "alertdialog");
+        modal.setAttribute("aria-modal", "true");
+        modal.setAttribute("aria-labelledby", "at-confirm-title");
+        modal.setAttribute("aria-describedby", "at-confirm-text");
+        var body = el("div", "at-modal-body");
+        title = el("h2");
+        title.id = "at-confirm-title";
+        text = el("p");
+        text.id = "at-confirm-text";
+        extra = el("div", "at-confirm-extra");
+        body.appendChild(title);
+        body.appendChild(text);
+        body.appendChild(extra);
+        var footer = el("div", "at-modal-footer");
+        cancelBtn = el("button", "btn btn-outline", "Cancelar");
+        cancelBtn.type = "button";
+        confirmBtn = el("button", "btn btn-danger", "Excluir");
+        confirmBtn.type = "button";
+        footer.appendChild(cancelBtn);
+        footer.appendChild(confirmBtn);
+        modal.appendChild(body);
+        modal.appendChild(footer);
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+
+        cancelBtn.addEventListener("click", close);
+        overlay.addEventListener("click", function (ev) { if (ev.target === overlay) close(); });
+        document.addEventListener("keydown", function (ev) {
+            if (overlay.hidden) return;
+            if (ev.key === "Escape") close();
+            /* Mantém o foco entre os dois botões. */
+            if (ev.key === "Tab") {
+                var buttons = confirmBtn.hidden ? [cancelBtn] : [cancelBtn, confirmBtn];
+                var next = buttons[(buttons.indexOf(document.activeElement) + (ev.shiftKey ? buttons.length - 1 : 1)) % buttons.length];
+                ev.preventDefault();
+                (next || cancelBtn).focus();
+            }
+        });
+        confirmBtn.addEventListener("click", function () {
+            if (!pending || !pending.token) return;
+            confirmBtn.disabled = true;
+            var form = el("form");
+            form.method = "post";
+            form.action = pending.url;
+            [["csrfmiddlewaretoken", pending.token], ["post", "yes"]].forEach(function (pair) {
+                var input = el("input");
+                input.type = "hidden";
+                input.name = pair[0];
+                input.value = pair[1];
+                form.appendChild(input);
+            });
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+
+    function close() {
+        overlay.hidden = true;
+        pending = null;
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    function list(label, items) {
+        extra.appendChild(el("p", "", label));
+        var ul = el("ul");
+        items.forEach(function (item) { ul.appendChild(el("li", "", item)); });
+        extra.appendChild(ul);
+    }
+
+    function open(link) {
+        if (!overlay) build();
+        var name = link.dataset.name || "este registro";
+        var request = pending = { url: link.href, token: null };
+        lastFocus = link;
+        title.textContent = "Excluir registro?";
+        text.textContent = "\u201c" + name + "\u201d será excluído. Esta ação não pode ser desfeita.";
+        extra.textContent = "";
+        confirmBtn.hidden = false;
+        confirmBtn.disabled = true;
+        overlay.hidden = false;
+        cancelBtn.focus();
+
+        fetch(link.href, { credentials: "same-origin" })
+            .then(function (response) {
+                if (!response.ok) throw new Error(response.status);
+                return response.text();
+            })
+            .then(function (html) {
+                if (pending !== request) return;
+                var doc = new DOMParser().parseFromString(html, "text/html");
+                var content = doc.getElementById("content") || doc.body;
+                var token = content.querySelector('form input[name="csrfmiddlewaretoken"]');
+                var lists = content.querySelectorAll("ul");
+                var texts = function (ul) {
+                    return Array.prototype.map.call(ul ? ul.children : [], function (li) {
+                        return li.textContent.replace(/\s+/g, " ").trim();
+                    });
+                };
+                if (!token || !content.querySelector('form input[name="post"]')) {
+                    /* O Django não ofereceu o formulário: há registros que dependem deste. */
+                    title.textContent = "Não é possível excluir";
+                    text.textContent = "\u201c" + name + "\u201d não pode ser excluído porque outros registros dependem dele.";
+                    var blockers = texts(lists[0]);
+                    if (blockers.length) list("Registros que impedem a exclusão:", blockers.slice(0, 8));
+                    confirmBtn.hidden = true;
+                    return;
+                }
+                /* Resumo do Django: "Tipo: quantidade". Mais de um item, ou mais de
+                   um registro, significa que outros registros vão junto. */
+                var summary = texts(lists[0]);
+                var total = summary.reduce(function (sum, item) {
+                    var match = item.match(/(\d+)\s*$/);
+                    return sum + (match ? Number(match[1]) : 1);
+                }, 0);
+                if (total > 1) list("Registros ligados a ele também serão excluídos:", summary);
+                request.token = token.value;
+                confirmBtn.disabled = false;
+            })
+            .catch(function () {
+                /* Não deu para preparar o popup: usa a tela de confirmação do Django. */
+                if (pending === request) window.location.href = link.href;
+            });
+    }
+
+    document.addEventListener("click", function (ev) {
+        var link = ev.target.closest ? ev.target.closest("a[data-at-delete]") : null;
+        if (!link || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+        ev.preventDefault();
+        open(link);
+    });
+})();
