@@ -402,6 +402,9 @@ input[type="checkbox"]:checked {
     position: absolute;
     top: 39px; left: 0;
     min-width: calc(100% + 6px);
+    /* Cresce até caber o nome mais longo, sem passar de 420px nem da tela. */
+    width: max-content;
+    max-width: min(420px, calc(100vw - 32px));
     padding: 4px;
     background: #fff;
     border: 1px solid var(--at-input-border);
@@ -415,14 +418,19 @@ input[type="checkbox"]:checked {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 34px;
-    padding: 0 10px;
+    gap: 8px;
+    /* Altura mínima, não fixa: nomes longos quebram linha sem invadir o item de baixo. */
+    min-height: 34px;
+    padding: 7px 10px;
     border-radius: 3px;
     font-size: 13px;
+    line-height: 1.35;
     color: var(--at-text);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
+.at-select-option + .at-select-option { margin-top: 2px; }
 .at-select-option[hidden] { display: none; }
 .at-select-option:hover, .at-select-option.focus { background: #f1f3f5; }
 .at-select-option.selected { background: #e8f2fc; color: var(--at-primary); font-weight: 600; }
@@ -882,9 +890,6 @@ input[type="file"] { max-width: 100%; }
     .at-toolbar { gap: 12px; padding: 14px 12px; }
     .at-toolbar .at-field, .at-toolbar .at-field.search { width: 100% !important; }
     .at-toolbar .button, .at-toolbar .btn, .at-toolbar input[type="submit"] { width: 100%; }
-    .actions { height: auto; flex-wrap: wrap; padding: 12px; }
-    .actions label, .actions .at-select { flex: 1 1 160px; width: auto; }
-    .actions .action-counter { flex: 1 1 100%; margin-left: 0; }
     .paginator { flex-wrap: wrap; padding: 10px 12px; }
 
     /* Tabelas do Dashboard e de Alunos: cada linha vira um bloco */
