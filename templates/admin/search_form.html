@@ -6,7 +6,9 @@
         <input type="text" name="{{ search_var }}" value="{{ cl.query }}" id="searchbar"
                placeholder="{{ cl.model_admin.search_placeholder|default:'' }}"{% if cl.search_help_text %} aria-describedby="searchbar_helptext"{% endif %}>
     </div>
-    <input type="submit" class="btn btn-primary" value="Pesquisar">
+    <input type="submit" class="btn btn-primary" value="Filtrar">
+    {# "?" volta à listagem sem busca nem filtros. #}
+    <a class="btn btn-outline" href="?">Limpar</a>
     {% for pair in cl.params.items %}
         {% if pair.0 != search_var %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endif %}
     {% endfor %}

@@ -46,9 +46,9 @@
         </p>
         {{ cl.formset.non_form_errors }}
     {% endif %}
-    <div class="at-card module{% if cl.has_filters %} filtered{% endif %}" id="changelist">
-      {% if cl.has_filters or cl.search_fields %}
-      <div class="at-toolbar" id="toolbar">
+    {# Filtros num cartão próprio, separado do cartão da tabela. #}
+    {% if cl.has_filters or cl.search_fields %}
+      <div class="at-card at-toolbar" id="toolbar">
         {% block filters %}
           {% if cl.has_filters %}
             {% for spec in cl.filter_specs %}{% admin_list_filter cl spec %}{% endfor %}
@@ -56,7 +56,8 @@
         {% endblock %}
         {% block search %}{% search_form cl %}{% endblock %}
       </div>
-      {% endif %}
+    {% endif %}
+    <div class="at-card module{% if cl.has_filters %} filtered{% endif %}" id="changelist">
       {% block date_hierarchy %}{% if cl.date_hierarchy %}{% date_hierarchy cl %}{% endif %}{% endblock %}
 
       <form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}
