@@ -226,11 +226,14 @@
     });
 })();
 
-/* ---------------- Popup de confirmação de exclusão ----------------
+/* ---------------- Popup de confirmação (exclusão e envio) ----------------
    Links com data-at-delete (lixeira da listagem e botão "Excluir" do registro)
    apontam para a tela de exclusão do Django. Em vez de abrir essa tela, o clique
    mostra um popup; por trás, a tela é lida para saber o que mais será excluído
-   junto e se a exclusão é permitida. Sem JavaScript, o link segue funcionando. */
+   junto e se a exclusão é permitida. Sem JavaScript, o link segue funcionando.
+   Formulários com data-at-confirm usam o mesmo popup antes de serem enviados:
+   data-title, data-text, data-button e, opcionais, data-label e data-items
+   (lista em JSON mostrada no corpo). */
 (function () {
     var overlay, title, text, extra, confirmBtn, cancelBtn, lastFocus, pending;
 
@@ -284,6 +287,11 @@
             }
         });
         confirmBtn.addEventListener("click", function () {
+            if (pending && pending.form) {
+                confirmBtn.disabled = true;   /* evita envio em duplo clique */
+                pending.form.submit();
+                return;
+            }
             if (!pending || !pending.token) return;
             confirmBtn.disabled = true;
             var form = el("form");
@@ -319,6 +327,9 @@
         var name = link.dataset.name || "este registro";
         var request = pending = { url: link.href, token: null };
         lastFocus = link;
+        confirmBtn.textContent = "Excluir";
+        confirmBtn.className = "btn btn-danger";
+        extra.className = "at-confirm-extra";
         title.textContent = "Excluir registro?";
         text.textContent = "\u201c" + name + "\u201d será excluído. Esta ação não pode ser desfeita.";
         extra.textContent = "";
@@ -368,6 +379,31 @@
                 if (pending === request) window.location.href = link.href;
             });
     }
+
+    function ask(form) {
+        if (!overlay) build();
+        var data = form.dataset;
+        pending = { form: form };
+        lastFocus = document.activeElement;
+        title.textContent = data.title || "Confirmar?";
+        text.textContent = data.text || "";
+        extra.textContent = "";
+        extra.className = "at-confirm-extra plain";
+        if (data.items) list(data.label || "", JSON.parse(data.items));
+        confirmBtn.textContent = data.button || "Confirmar";
+        confirmBtn.className = "btn btn-primary";
+        confirmBtn.hidden = false;
+        confirmBtn.disabled = false;
+        overlay.hidden = false;
+        cancelBtn.focus();
+    }
+
+    window.atConfirm = true;   /* páginas conferem isto antes de deixar enviar */
+    document.addEventListener("submit", function (ev) {
+        if (ev.defaultPrevented || !ev.target.hasAttribute("data-at-confirm")) return;
+        ev.preventDefault();
+        ask(ev.target);
+    });
 
     document.addEventListener("click", function (ev) {
         var link = ev.target.closest ? ev.target.closest("a[data-at-delete]") : null;
