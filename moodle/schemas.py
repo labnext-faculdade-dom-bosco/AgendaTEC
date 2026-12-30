@@ -94,8 +94,16 @@ class EnrolledUser(MoodleModel):
     id: int
     fullname: str
     email: str | None = None
+    # O Moodle só manda os telefones preenchidos; "phone2" é o campo de celular.
+    phone1: str = ""
+    phone2: str = ""
     last_access: MoodleDatetime = Field(default=None, validation_alias="lastaccess")
     roles: list[str] = Field(default_factory=list, description='Papéis no curso, ex.: "student"')
+
+    @property
+    def phone(self) -> str:
+        """Celular; na falta dele, o telefone fixo."""
+        return self.phone2 or self.phone1
 
     @property
     def is_student(self) -> bool:
@@ -281,6 +289,7 @@ class StudentTracking(BaseModel):
     last_access: datetime | None = Field(
         default=None, description="Último acesso ao Moodle; None = nunca acessou"
     )
+    phone: str = ""
     activities: list[Activity] = Field(default_factory=list)
 
 

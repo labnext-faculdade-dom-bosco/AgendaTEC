@@ -154,6 +154,7 @@ def build_course_tracking(
                 fullname=student.fullname,
                 email=student.email,
                 last_access=student.last_access,
+                phone=student.phone,
                 activities=activities,
             )
         )
