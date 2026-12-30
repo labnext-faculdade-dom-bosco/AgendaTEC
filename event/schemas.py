@@ -137,6 +137,7 @@ class ActivityList(BaseModel):
 
 class StudentRow(BaseModel):
     """Aluno na lista de uma atividade."""
+    id: int = 0
     name: str
     email: str = ""
     phone: str = ""

@@ -234,6 +234,7 @@ def get_students(activity: Activity) -> list[StudentRow]:
     for student in tracking.students:
         status = next((a.status for a in student.activities if a.cmid == activity.id), None)
         students.append(StudentRow(
+            id=student.user_id,
             name=student.fullname,
             email=student.email or "",
             phone=student.phone,

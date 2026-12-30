@@ -5,10 +5,12 @@ from django.db import models
 from django.urls import path
 from django.shortcuts import render, redirect
 from django.http import Http404, HttpResponseRedirect
+from django.utils.text import slugify
 from event.models import Event, Discipline, Registration, CalendarModelView
 from event.forms import ExcelImportForm
 from event import moodle_data
 from event.calendar_events import get_calendar_events
+from event.exports import students_xlsx
 from core.admin import RowDeleteMixin
 from core.templatetags.agendatec import is_student
 from django.utils import timezone
@@ -189,6 +191,11 @@ class CalendarViewAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.get_students_view),
                 name='activity_students',
             ),
+            path(
+                "calendar/atividade/<int:activity_id>/alunos/exportar/",
+                self.admin_site.admin_view(self.export_students_view),
+                name='export_activity_students',
+            ),
         ]
         return custom_urls + urls
 
@@ -208,13 +215,17 @@ class CalendarViewAdmin(admin.ModelAdmin):
         }
         return render(request, self.template_name, context=context)
 
-    def get_students_view(self, request, activity_id, *args, **kwargs):
+    def _activity_for_students(self, request, activity_id):
         # A lista traz dados de outros alunos: o perfil Aluno não tem acesso.
         if is_student(request.user):
             raise PermissionDenied
         activity = moodle_data.get_activity(request.user, activity_id)
         if activity is None:
             raise Http404("Atividade não encontrada.")
+        return activity
+
+    def get_students_view(self, request, activity_id, *args, **kwargs):
+        activity = self._activity_for_students(request, activity_id)
         context = {
             **self.admin_site.each_context(request),
             "title": "Alunos",
@@ -222,6 +233,13 @@ class CalendarViewAdmin(admin.ModelAdmin):
             "students": [s.model_dump(mode="json") for s in moodle_data.get_students(activity)],
         }
         return render(request, self.students_template_name, context=context)
+
+    def export_students_view(self, request, activity_id):
+        activity = self._activity_for_students(request, activity_id)
+        # Os filtros rodam no navegador, que manda os ids dos alunos filtrados.
+        ids = set(request.GET.get("ids", "").split(","))
+        students = [s for s in moodle_data.get_students(activity) if str(s.id) in ids]
+        return students_xlsx(students, f"alunos-{slugify(activity.name)}", status=True)
 
     def changelist_view(self, request, extra_context=None):
         return HttpResponseRedirect('calendar/')

@@ -75,7 +75,7 @@
 
     <div class="at-students-footer">
         <span id="st-count"></span>
-        <button type="button" class="btn btn-outline" id="st-export" data-name="{{ activity.name|slugify }}">Exportar Alunos</button>
+        <button type="button" class="btn btn-outline" id="st-export" data-url="{% url 'admin:export_activity_students' activity.id %}">Exportar Alunos</button>
         <nav class="at-pager" id="st-pager" aria-label="Paginação"></nav>
     </div>
 </section>
@@ -206,20 +206,10 @@
         onFilter();
     });
 
-    document.getElementById("st-export").addEventListener("click", function () {
-        var rows = [["Aluno", "E-mail", "Telefone", "Último acesso", "Situação"]].concat(filtered().map(function (s) {
-            return [s.name, s.email, s.phone, s.last_access_text, s.done ? "Concluiu" : "Não concluiu"];
-        }));
-        var csv = rows.map(function (r) {
-            return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(";");
-        }).join("\r\n");
-        var link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
-        link.download = "alunos-" + document.getElementById("st-export").dataset.name + ".csv";
-        document.body.appendChild(link);
-        link.click();
-        URL.revokeObjectURL(link.href);
-        link.remove();
+    /* O Excel é montado no servidor, com os alunos que passam no filtro. */
+    document.getElementById("st-export").addEventListener("click", function (ev) {
+        var ids = filtered().map(function (s) { return s.id; });
+        window.location.href = ev.currentTarget.dataset.url + "?ids=" + ids.join(",");
     });
 
     render();
