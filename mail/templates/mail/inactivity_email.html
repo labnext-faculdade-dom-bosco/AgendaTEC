@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin:0; padding:0; background-color:#f4f6f9; font-family:Arial, Helvetica, sans-serif; color:#30363c;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f6f9;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background-color:#ffffff; border:1px solid #e9ecef; border-radius:6px;">
+<tr><td style="padding:20px 32px; background-color:#0069d9; border-radius:6px 6px 0 0; color:#ffffff; font-size:20px; font-weight:bold;">
+AgendaTEC
+</td></tr>
+<tr><td style="padding:32px; font-size:16px; line-height:1.6;">
+<p style="margin:0 0 16px;">Olá, {{ name }}!</p>
+<p style="margin:0 0 16px;">{% if last_access %}Identificamos que seu último acesso ao Moodle foi em <strong>{{ last_access }}</strong>{% if ago %} ({{ ago }}){% endif %}.{% else %}Identificamos que você ainda não acessou o Moodle.{% endif %}</p>
+<p style="margin:0 0 16px;">Acesse o Moodle para acompanhar suas atividades e {% if last_access %}continuar{% else %}começar{% endif %} seus estudos.</p>
+<p style="margin:0 0 24px;">Se precisar de ajuda, entre em contato com a coordenação.</p>
+<p style="margin:0;">Equipe AgendaTEC</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

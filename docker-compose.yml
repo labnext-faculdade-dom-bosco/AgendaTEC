@@ -80,6 +80,8 @@ services:
 
   celery_worker:
     build: .
+    env_file:
+      - .env
     command: celery -A core worker -l info
     restart: ${RESTART_POLICY:-no}
     profiles:
