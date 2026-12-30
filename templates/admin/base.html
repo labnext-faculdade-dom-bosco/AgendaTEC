@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="{% static 'css/agendatec.css' %}">
-<link rel="stylesheet" href="{% static 'css/agendatec_pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/agendatec_pages.css' %}?v=3">
 {% block extrastyle %}{% endblock %}
 {% block extrahead %}{% endblock %}
 </head>
@@ -37,6 +37,11 @@
     {% at_menu as menu %}
     <nav class="at-nav" aria-label="Menu principal">
         <a class="at-nav-item{% if request.path == index_url %} active{% endif %}" href="{{ index_url }}">{% at_icon "dashboard" %}<span>{% at_is_student as at_student %}{% if at_student %}Início{% else %}Dashboard{% endif %}</span></a>
+        {% at_can_see_students as show_students %}
+        {% if show_students %}
+        {% url 'students' as students_url %}
+        <a class="at-nav-item{% if request.path == students_url %} active{% endif %}" href="{{ students_url }}">{% at_icon "users" %}<span>Alunos</span></a>
+        {% endif %}
         {% for group in menu %}
         <div class="at-nav-header">{{ group.name }}</div>
         {% for item in group.items %}
@@ -119,7 +124,7 @@
     </main>
 </div>
 {% endblock shell %}
-<script src="{% static 'js/agendatec.js' %}"></script>
+<script src="{% static 'js/agendatec.js' %}?v=3"></script>
 {% block extrajs %}{% endblock %}
 </body>
 </html>

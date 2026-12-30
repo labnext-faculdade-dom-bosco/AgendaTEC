@@ -1,0 +1,112 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+{% if moodle_error %}<ul class="messagelist"><li class="error">{{ moodle_error }}</li></ul>{% endif %}
+
+<div class="at-card at-toolbar">
+    <form method="get">
+        <div class="at-field" style="width:320px">
+            <label for="st-discipline">Disciplina</label>
+            <select id="st-discipline" name="disciplina">
+                <option value="">Todas</option>
+                {% for course in courses %}
+                <option value="{{ course.id }}"{% if course.id|stringformat:"d" == discipline %} selected{% endif %}>{{ course.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="at-field" style="width:260px">
+            <label for="st-access">Inatividade</label>
+            <select id="st-access" name="acesso">
+                <option value="">Todos</option>
+                {% for value, label in access_filters %}
+                <option value="{{ value }}"{% if value == access %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        <a href="{% url 'students' %}" class="btn btn-outline">Limpar</a>
+    </form>
+</div>
+
+<section class="at-card at-students">
+    <table class="at-table">
+        <thead>
+            <tr>
+                <th style="width:44px"><input type="checkbox" id="st-all" aria-label="Selecionar todos"></th>
+                <th style="width:27%">Aluno</th>
+                <th style="width:30%">E-mail</th>
+                <th style="width:17%">Telefone</th>
+                <th>Último acesso</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for student in students %}
+            <tr>
+                <td><input type="checkbox" class="st-one" value="{{ student.id }}" data-name="{{ student.name }}" aria-label="Selecionar {{ student.name }}"{% if not student.email %} disabled title="Sem e-mail"{% endif %}></td>
+                <td>{{ student.name }}</td>
+                <td>{{ student.email }}</td>
+                <td>{{ student.phone|default:"—" }}</td>
+                <td>{{ student.last_access_text }}<span class="at-ago{% if student.days >= inactive_after_days %} late{% endif %}">{{ student.ago }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if not students %}<p class="at-empty">Nenhum aluno encontrado.</p>{% endif %}
+
+    <div class="at-students-footer">
+        <span>{{ students|length }} aluno{{ students|length|pluralize }}</span>
+        {% if students %}
+        <a class="btn btn-outline" style="margin-left:auto" href="?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}exportar=xlsx">Exportar Alunos</a>
+        {% endif %}
+        <form method="post" id="st-notify" data-at-confirm data-title="Enviar e-mail?" data-button="Enviar" data-label="Destinatários:" style="margin-left:{% if students %}12px{% else %}auto{% endif %}">
+            {% csrf_token %}
+            <input type="hidden" name="ids" id="st-ids">
+            <button type="submit" class="btn btn-primary" id="st-send" disabled>Enviar e-mail (0)</button>
+        </form>
+    </div>
+</section>
+{% endblock %}
+
+{% block extrajs %}
+<script>
+(function () {
+    var all = document.getElementById("st-all");
+    var boxes = Array.prototype.slice.call(document.querySelectorAll(".st-one:not(:disabled)"));
+    var form = document.getElementById("st-notify");
+    var button = document.getElementById("st-send");
+
+    function selected() {
+        return boxes.filter(function (box) { return box.checked; });
+    }
+    function update() {
+        var count = selected().length;
+        button.textContent = "Enviar e-mail (" + count + ")";
+        button.disabled = count === 0;
+        all.checked = count > 0 && count === boxes.length;
+        all.indeterminate = count > 0 && count < boxes.length;
+    }
+    all.addEventListener("change", function () {
+        boxes.forEach(function (box) { box.checked = all.checked; });
+        update();
+    });
+    boxes.forEach(function (box) { box.addEventListener("change", update); });
+    /* Prepara os dados; o popup de confirmação (agendatec.js) envia o formulário. */
+    form.addEventListener("submit", function (ev) {
+        /* Sem o popup, nada é enviado. */
+        if (!window.atConfirm) {
+            ev.preventDefault();
+            window.alert("Recarregue a página para confirmar o envio.");
+            return;
+        }
+        var chosen = selected();
+        var names = chosen.slice(0, 5).map(function (box) { return box.dataset.name; });
+        if (chosen.length > names.length) names.push("e mais " + (chosen.length - names.length));
+        document.getElementById("st-ids").value = chosen.map(function (box) { return box.value; }).join(",");
+        form.dataset.text = "O alerta de inatividade será enviado a " + chosen.length +
+            (chosen.length === 1 ? " aluno." : " alunos.");
+        form.dataset.items = JSON.stringify(names);
+    });
+    update();
+})();
+</script>
+{% endblock %}

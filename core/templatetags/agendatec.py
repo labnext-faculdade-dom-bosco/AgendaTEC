@@ -134,6 +134,19 @@ def is_student(user):
     return user.groups.filter(name="Aluno").exists()
 
 
+def can_see_students(user):
+    """Tela "Alunos": administradores e o perfil Professor."""
+    if user is None or not getattr(user, "is_authenticated", False) or is_student(user):
+        return False
+    return user.is_superuser or user.groups.filter(name="Professor").exists()
+
+
+@register.simple_tag(takes_context=True)
+def at_can_see_students(context):
+    request = context.get("request")
+    return can_see_students(getattr(request, "user", None))
+
+
 @register.simple_tag(takes_context=True)
 def at_is_student(context):
     request = context.get("request")

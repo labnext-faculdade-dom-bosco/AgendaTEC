@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "auth_user_custom",             # Aplicativo Customizado, Autenticação de Usuário customizada
     "event",                        # Cadastro de eventos
     "message",                      # Envio de mensagem via WhatsApp
+    "mail",                         # E-mail de alerta de inatividade
     "academic",                     # Conteúdo acadêmico
     "gvdasa",                       # Integração com o portal da faculdade
     "allauth",                      # Core do django-allauth
@@ -141,7 +142,23 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# E-mail (SMTP). Sem configuração as mensagens aparecem somente nos logs.
+EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='AgendaTEC <noreply@example.invalid>')
+
+# Disparo diário do e-mail de inatividade: desligado até ser habilitado no .env.
+INACTIVITY_EMAILS_ENABLED = config('INACTIVITY_EMAILS_ENABLED', default=False, cast=bool)
+
 # Envio automático de mensagens
+# Em dev não há Redis/worker: as tarefas rodam na própria requisição.
+CELERY_TASK_ALWAYS_EAGER = config('CELERY_TASK_ALWAYS_EAGER', default=DEBUG, cast=bool)
 CELERY_BROKER_URL = 'redis://redis:6379/0'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
@@ -150,6 +167,10 @@ CELERY_TIMEZONE = 'America/Sao_Paulo'
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 
 CELERY_BEAT_SCHEDULE = {
+    'send-inactivity-emails-daily': {
+        'task': 'mail.tasks.send_daily_inactivity_emails',
+        'schedule': crontab(hour=8, minute=0),
+    },
     'send-whatsapp-daily-message': {
         'task': 'message.tasks.dispatch_notifications',
         'schedule': crontab(hour=7, minute=0),

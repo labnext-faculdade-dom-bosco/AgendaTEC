@@ -34,7 +34,7 @@ from event.schemas import (
     PeriodOption,
     StudentRow,
 )
-from moodle.schemas import ActivityStatus, ActivityType, CourseActivity, CourseTracking, MoodleResult
+from moodle.schemas import ActivityStatus, ActivityType, CourseActivity, CourseTracking, EnrolledUser, MoodleResult
 from moodle.services import MoodleService
 
 _logger = logging.getLogger(__name__)
@@ -234,14 +234,36 @@ def get_students(activity: Activity) -> list[StudentRow]:
     for student in tracking.students:
         status = next((a.status for a in student.activities if a.cmid == activity.id), None)
         students.append(StudentRow(
+            id=student.user_id,
             name=student.fullname,
             email=student.email or "",
+            phone=student.phone,
             last_access=student.last_access,
             today=today,
             done=status in _DONE,
         ))
     students.sort(key=lambda s: s.name.lower())
     return students
+
+
+def get_course_rosters(user) -> tuple[list[MoodleCourse], list[list[EnrolledUser]], str | None]:
+    """Cursos que o usuário enxerga e os matriculados de cada um (mesma ordem).
+    Devolve (cursos, listas, mensagem de erro ou None)."""
+    service = MoodleService()
+
+    def enrolled(course):
+        return _cached(f"moodle:enrolled:{course.id}", lambda: _data(service.get_enrolled_users(course.id)))
+
+    try:
+        courses = _courses(service, user)
+        if courses is None:
+            return [], [], ERROR_USER_NOT_FOUND
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            rosters = list(workers.map(enrolled, courses))
+    except MoodleUnavailable as error:
+        _logger.error("Falha ao listar alunos no Moodle: %s", error)
+        return [], [], ERROR_UNAVAILABLE
+    return courses, rosters, None
 
 
 def get_dashboard(user) -> Dashboard:

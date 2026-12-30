@@ -137,8 +137,10 @@ class ActivityList(BaseModel):
 
 class StudentRow(BaseModel):
     """Aluno na lista de uma atividade."""
+    id: int = 0
     name: str
     email: str = ""
+    phone: str = ""
     last_access: datetime | None = Field(default=None, description="None se nunca acessou")
     today: date
     done: bool

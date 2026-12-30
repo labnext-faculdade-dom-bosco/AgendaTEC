@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{% if last_access %}Retome seus estudos{% else %}Comece seus estudos{% endif %}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f2f2f7; font-family:Arial, Helvetica, sans-serif; color:#33333d;">
+<!-- Trecho que aparece na lista de mensagens, ao lado do assunto. -->
+<div style="display:none; max-height:0; overflow:hidden; opacity:0;">{% if last_access %}Sentimos sua falta no ambiente virtual de aprendizagem.{% else %}Seu ambiente virtual de aprendizagem está esperando por você.{% endif %}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f2f2f7;">
+<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background-color:#ffffff; border:1px solid #e2e2ec;">
+
+<tr><td style="padding:28px 40px 24px;">
+<img src="cid:{{ logo_cid }}" width="229" height="64" alt="Centro Universitário Salesiano Dom Bosco" style="display:block; border:0; width:229px; height:64px; color:#2d2d82; font-size:16px; font-weight:bold;">
+</td></tr>
+<tr><td style="height:4px; line-height:4px; font-size:0; background-color:#2d2d82;">&nbsp;</td></tr>
+
+<tr><td style="padding:36px 40px 32px; font-size:15px; line-height:1.65;">
+<h1 style="margin:0 0 24px; font-size:22px; line-height:1.3; color:#2d2d82;">{% if last_access %}Acompanhamento de acesso ao Moodle{% else %}Primeiro acesso ao Moodle{% endif %}</h1>
+<p style="margin:0 0 16px;">Olá, {{ name }}.</p>
+<p style="margin:0 0 24px;">{% if last_access %}Identificamos um período sem acessos seus ao Moodle, o ambiente virtual de aprendizagem das suas disciplinas.{% else %}Identificamos que você ainda não acessou o Moodle, o ambiente virtual de aprendizagem das suas disciplinas.{% endif %}</p>
+
+{% if last_access %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px; background-color:#f6f6fa;">
+<tr><td style="border-left:4px solid #d20037; padding:14px 20px;">
+<div style="font-size:12px; line-height:1.4; color:#6b6b7b;">ÚLTIMO ACESSO REGISTRADO</div>
+<div style="font-size:18px; line-height:1.5; font-weight:bold; color:#2d2d82;">{{ last_access }}</div>
+{% if ago %}<div style="font-size:13px; line-height:1.4; color:#6b6b7b;">{{ ago }}</div>{% endif %}
+</td></tr>
+</table>
+
+{% endif %}<p style="margin:0 0 28px;">{% if last_access %}O acompanhamento regular das aulas, materiais e atividades é importante para o seu desempenho acadêmico. Recomendamos que você acesse o ambiente assim que possível e verifique se há prazos em aberto.{% else %}É por ele que você tem acesso às aulas, materiais e atividades. Recomendamos que faça o primeiro acesso assim que possível e verifique se há prazos em aberto.{% endif %}</p>
+
+{% if moodle_url %}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
+<tr><td style="background-color:#2d2d82; border-radius:4px;">
+<a href="{{ moodle_url }}" style="display:inline-block; padding:13px 30px; font-size:15px; font-weight:bold; color:#ffffff; text-decoration:none;">Acessar o Moodle</a>
+</td></tr>
+</table>
+
+{% endif %}<p style="margin:0 0 24px;">Em caso de dificuldade de acesso ou necessidade de apoio, procure a coordenação do seu curso.</p>
+<p style="margin:0;">Atenciosamente,<br><strong style="color:#2d2d82;">Centro Universitário Salesiano Dom Bosco</strong></p>
+</td></tr>
+
+<tr><td style="padding:24px 40px; background-color:#2d2d82; font-size:12px; line-height:1.6; color:#d9d9ee;">
+<p style="margin:0 0 12px; color:#ffffff;">Este é um e-mail automático. Por favor, não responda a esta mensagem.</p>
+<p style="margin:0;">Rua Mal. José Inácio da Silva, 355 &middot; Passo d'Areia<br>Porto Alegre/RS &middot; CEP 90520-280<br>(51) 3361-6700 &middot; <a href="https://usdb.net.br" style="color:#ffffff;">usdb.net.br</a></p>
+</td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

@@ -163,6 +163,7 @@
 .at-confirm p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--at-text); overflow-wrap: anywhere; }
 .at-confirm-extra p { margin-top: 12px; color: var(--at-muted); }
 .at-confirm-extra ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.at-confirm-extra.plain ul { padding-left: 0; list-style: none; }
 .at-confirm .at-modal-footer { padding-top: 20px; }
 .at-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px 20px; }
 
